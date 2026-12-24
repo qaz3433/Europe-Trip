@@ -14,7 +14,7 @@ const fresh=name=>({name,stops:[],mode:null,food:0,extras:0}),stop=(n,k=0)=>({n,
 let s=JSON.parse(localStorage.getItem(key)||'null')||{routes:[fresh('Our route')],idx:0,v:{},comments:{},draft:{},author:{},tab:0}
 if(localStorage.getItem(backupKey)){
  const restore=document.createElement('button')
- restore.textContent='Restore previous plan'
+ restore.id='restore-local';restore.textContent='Restore previous plan'
  restore.onclick=()=>{
  if(!confirm(tr('Replace your current plan with the previous one?')))return
  const old=JSON.parse(localStorage.getItem(backupKey))
@@ -49,10 +49,10 @@ function stats(a){
  let travel=a.travel??(units*[32,24,58][a.mode]+(a.mode===1&&a.stops.length?420:0))
  return {nights,stay,travel,total:Math.round((stay+travel+a.food+a.extras)*100)/100,hours:units*[1.5,1,1.25][a.mode]}
 }
-function save(){localStorage.setItem(key,JSON.stringify(s))}
-function change(fn,research=false,msg='Saved locally'){
+function save(){if(window.queueCloud&&shared)return queueCloud();localStorage.setItem(key,JSON.stringify(s))}
+function change(fn,research=false,msg=shared?say('saving'):'Saved locally'){
  prev=JSON.stringify(s);fn();if(research)delete r.travel;save();render()
- $('#toast').innerHTML=msg+' '+btn('Undo','undo()','plain');localize($('#toast'));$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,4500)
+ if(shared&&msg===say('saving'))msg=say('edited');$('#toast').innerHTML=msg+' '+btn('Undo','undo()','plain');localize($('#toast'));$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,4500)
 }
 function undo(){const records=s.tripRecords;s=JSON.parse(prev);s.tripRecords=records;save();$('#toast').hidden=true;render()}
 function tab(i){positions[s.tab]=scrollY;s.tab=i;drawer=false;save();render();scrollTo(0,positions[i]??Math.min(scrollY,$('#tabs').offsetTop))}
@@ -111,7 +111,7 @@ function navTo(i){
  }
  const list=ledger(i)
  const rows=list.map((entry,j)=>({entry,j})).sort((a,b)=>((a.entry.date||'9999')+a.entry.time).localeCompare((b.entry.date||'9999')+b.entry.time))
- modal(sections[i],`<p>${i===1?'Add a London stop and an optional date and time.':i===3?'Local records only. No reservations are made or changed.':'Actual payments only. Split equally in each currency. A covers any odd cent.'}</p>
+ modal(sections[i],`<p>${i===1?'Add a London stop and an optional date and time.':i===3?(shared?say('booking'):'Local records only. No reservations are made or changed.'):'Actual payments only. Split equally in each currency. A covers any odd cent.'}</p>
  ${i===4?balances():i===1?bookingList(true):''}
  ${btn(['','Add activity','','Add booking','Add expense'][i],'editTrip('+i+')','primary')}
  ${rows.map(({entry:e,j})=>`<hr><b data-own>${esc(e.title)}</b><p>${esc(e.date)} ${esc(e.time||'')}</p>
@@ -121,15 +121,16 @@ function navTo(i){
  $('dialog').scrollTop=0
 }
 function vote(n,i){
+ if(shared&&shared.slot!==i)return alert(say('other'))
  const next=[...votes(n)]
  next[i]=(next[i]+1)%3
  const insert=next.every(v=>v===2)&&!r.stops.some(t=>t.n===n)
  change(()=>{
    s.v[n]=next
    if(insert)r.stops.push(stop(n,0))
- },false,insert?n+' added to route':'Saved locally')
+ },false,insert?n+' added to route':shared?say('saving'):'Saved locally')
 }
-function post(n){let text=s.draft[n]?.trim();if(text)change(()=>{(s.comments[n]??=[]).push([people[s.author[n]||0],text]);s.draft[n]=''},false,'Comment added')}
+function post(n){let text=s.draft[n]?.trim();if(text)change(()=>{(s.comments[n]??=[]).push([people[shared?.slot??(s.author[n]||0)],text]);s.draft[n]=''},false,'Comment added')}
 function add(n){change(()=>r.stops.push(stop(n)),true,'Added '+n)}
 function card(n){
  let [type,desc,extra]=places[n],v=votes(n),has=r.stops.some(t=>t.n===n)
@@ -137,7 +138,7 @@ function card(n){
  <div class=votes>${people.map((p,i)=>btn(icon(v[i]==2?'check-circle':'heart')+p+' · '+['Maybe','Keen','Agree'][v[i]],"vote('"+n+"',"+i+")",v[i]?'green':'')).join('')}</div>
  <div class=row>${btn(has?'✓ In route':'+ Add to route',has?'tab(1)':"add('"+n+"')",has?'green':'primary')}${btn(icon('message-circle')+' '+(s.comments[n]?.length||'Comment'),"discuss('"+n+"')",'plain')}</div>
  ${detail('info'+n,'More about '+n,'<p>'+extra+'</p>')}
- ${detail('chat'+n,'Discussion', (s.comments[n]||[]).map(([p,c])=>'<p data-own><b>'+p+'</b> · '+esc(c)+'</p>').join('')+`<textarea placeholder="Share an idea…" oninput="s.draft['${n}']=this.value;save()">${esc(s.draft[n]||'')}</textarea><div class=row>${select(people,s.author[n]||0,"s.author['"+n+"']=+this.value;save()","Comment as")}${btn('Post',"post('"+n+"')",'primary')}</div>`)}
+ ${detail('chat'+n,'Discussion', (s.comments[n]||[]).map(([p,c])=>'<p data-own><b>'+esc(p)+'</b> · '+esc(c)+'</p>').join('')+`<textarea placeholder="Share an idea…" oninput="s.draft['${n}']=this.value;save()">${esc(s.draft[n]||'')}</textarea><div class=row>${shared?people[shared.slot]:select(people,s.author[n]||0,"s.author['"+n+"']=+this.value;save()","Comment as")}${btn('Post',"post('"+n+"')",'primary')}</div>`)}
  </div></div>`
 }
 function discuss(n){let d=$('#chat'+n);d.open=true;d.querySelector('textarea').focus()}
@@ -237,11 +238,11 @@ function render(){
  $('#nav').innerHTML=['Overview','London','Southern Italy','Bookings','Shared Expenses'].map((x,i)=>btn(x,'navTo('+i+')',i===2?'on':'')).join('')
  $('#tabs').innerHTML=tabs.map((x,i)=>btn(icon(['compass','route','train-front','wallet'][i])+x,'tab('+i+')',s.tab===i?'on':'')).join('')
  let x=stats(r),show=mobile.matches?drawer:!collapsed
- $('#status').innerHTML='<span>'+icon('cloud-off')+' Local demo · Saved on this browser only</span>'+(!show?btn(icon('panel-right-open')+' Trip summary · '+x.nights+'/7 nights · €'+x.total,'togglePanel()',mobile.matches?'mobile':''):'')
+ $('#status').innerHTML='<span>'+(window.queueCloud&&shared?say('footer'):icon('cloud-off')+' Local demo · Saved on this browser only')+'</span>'+(!show?btn(icon('panel-right-open')+' Trip summary · '+x.nights+'/7 nights · €'+x.total,'togglePanel()',mobile.matches?'mobile':''):'')
  $('article').innerHTML=[explore,route,transport,budget][s.tab]()
  side.innerHTML=show?summary():''
  if(s.tab===2)quoteResults()
- lucide.createIcons();localize();side.scrollTop=y
+ lucide.createIcons();localize();side.scrollTop=y;if(window.queueCloud){$('footer').hidden=!!shared;cloudBar()}
 }
 mobile.onchange=render
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawer)togglePanel()})

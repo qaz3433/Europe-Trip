@@ -38,3 +38,5 @@ dialog{max-height:85dvh}dialog>.row:first-child{position:sticky;top:-20px;backgr
 .tripNav,.balance{width:100%;margin:12px 0}.balance{background:#eff5f1;padding:14px;border-radius:12px}.balance p{margin:4px 0}dialog [data-own]{white-space:pre-wrap;overflow-wrap:anywhere}
 .itineraryNote{white-space:pre-line}
 .reservation{background:#eff5f1;padding:14px;border-radius:12px;margin:12px 0}.reservation button{margin-top:12px;width:100%}.reservation output:not([hidden]){display:block;white-space:pre-line;margin-top:12px;font-weight:bold;user-select:all}
+#cloud{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;margin-top:10px;color:#20635e;font-size:14px}
+#cloud button{padding:7px 12px}#hero{margin-top:10px}
