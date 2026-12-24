@@ -9,6 +9,10 @@ const T={
  itinerary:['Master itinerary','完整行程','Plan całej podróży'],checklist:['Reservation checklist','預訂檢查清單','Lista rezerwacji'],budget:['Budget tracker','預算追蹤','Budżet'],
  done:['Done','已完成','Gotowe'],todo:['Still to do','待處理','Do zrobienia'],doneCount:['bookings done','項預訂已完成','rezerwacji gotowych'],todoCount:['still to do','項待處理','do zrobienia'],
  by:['by {t}','{t} 前','do {t}'],
+ area:['Part of the trip','屬於哪一段','Część podróży'],
+ itPlan:['Southern Italy · planning','義大利南部 · 規劃中','Południowe Włochy · planowanie'],itReady:['Southern Italy · all arranged and shown in Overview','義大利南部 · 已全部排好，並顯示在總覽','Południowe Włochy · wszystko ustalone i widoczne w przeglądzie'],
+ itRule:['These items join Overview once every one is confirmed, booked or arranged and every night has a stay.','全部項目都「已確認、已訂或已安排」，而且每晚都有住宿後，才會進入總覽。','Te pozycje trafią do przeglądu, gdy wszystkie będą potwierdzone, zarezerwowane lub ustalone, a każda noc będzie miała nocleg.'],
+ itNights:['Nights without an arranged stay','還沒排好住宿的晚數','Noce bez ustalonego noclegu'],itOpen:['Plan Southern Italy','規劃義大利南部','Zaplanuj południowe Włochy'],
  night:['Night','住宿','Nocleg'],noStay:['No stay recorded','尚未記錄住宿','Brak noclegu'],
  depart:['Departs','出發','Wylot'],arrive:['Arrives','抵達','Przylot'],checkin:['Check-in','入住','Zameldowanie'],checkout:['Check-out','退房','Wymeldowanie'],
  empty:['Nothing here yet.','這裡還沒有資料。','Jeszcze nic tu nie ma.'],
@@ -62,6 +66,35 @@ const chips=e=>chip((isDone(e)?'✓ ':'')+(statuses()[+e.status||0]),isDone(e)?'
 const inLondon=e=>/London|倫敦|Londyn|STN|LHR|LGW|LTN|LCY|SEN/i.test([e.title,e.from,e.to].join(' '))
 const editBtns=(i,j)=>`<div class="row acts">${btn(w('edit'),`editTrip(${i},${j})`)}${btn(w('del'),`removeTrip(${i},${j})`,'plain')}</div>`
 
+// Southern Italy stays in its own section until everything there is arranged.
+const italyWords=/Naples|Napoli|Sorrento|Matera|Capri|Positano|Pompei|Amalfi|Alberobello|Puglia|Ital(y|ia)|\bNAP\b|\bBRI\b|拿坡里|那不勒斯|蘇連多|馬泰拉|龐貝|卡布里|波西塔諾|阿瑪菲|義大利|Neapol|Włoch/i
+function italyDates(){
+ const f=ledger(3).filter(e=>+(e.kind||0)===0&&validDate(e.date)),hit=x=>italyWords.test(x||'')
+ const inn=f.filter(e=>hit(e.to)&&!hit(e.from)).sort(byDate)[0]
+ const out=inn&&f.filter(e=>hit(e.from)&&!hit(e.to)&&e.date>inn.date).sort(byDate)[0]
+ return out?[validDate(inn.endDate)?inn.endDate:inn.date,out.date]:null
+}
+function isItaly(e,dates=italyDates()){
+ if(+(e.kind||0)===0||e.area==='2')return false
+ return e.area==='1'||italyWords.test(e.title)||!!(dates&&validDate(e.date)&&e.date>=dates[0]&&e.date<dates[1])
+}
+function italyState(){
+ const dates=italyDates(),items=sorted(3).filter(x=>isItaly(x.e,dates)),open=[]
+ if(dates&&(Date.parse(dates[1])-Date.parse(dates[0]))/864e5<=60)for(let d=dates[0];d<dates[1];d=nextDay(d))
+  if(!items.some(({e})=>+e.kind===1&&isDone(e)&&e.date<=d&&e.endDate>d))open.push(d)
+ const done=items.filter(x=>isDone(x.e)).length
+ return {dates,items,done,open,exists:!!(items.length||dates),ready:items.length>0&&done===items.length&&!open.length}
+}
+const visible=(i,kind)=>{const it=italyState();return sorted(i,kind).filter(x=>i!==3||it.ready||!isItaly(x.e,it.dates))}
+function italyPanel(){
+ const it=italyState()
+ if(!it.exists)return ''
+ return `<div data-own class="trip italyPanel">${detail('italytodo',`${it.ready?'✓ '+w('itReady'):w('itPlan')} · ${it.done} / ${it.items.length}`,`<p>${w('itRule')}</p>${it.open.length?`<p>${w('itNights')} · ${it.open.length}</p>`:''}<ul class=checks>${it.items.map(checkRow).join('')}</ul><div class="row acts">${btn('+ '+w('add'),"editTrip(3,-1,{kind:'1',area:'1'})",'primary')}</div>`)}</div>`
+}
+function italyCard(){
+ const it=italyState()
+ return it.exists&&!it.ready?`<div class="card pad italyCard"><div class=row><h3>${w('itPlan')}</h3>${chip(it.done+' / '+it.items.length,'wait')}</div>${it.dates?`<p>${day(it.dates[0],1)} – ${day(it.dates[1],1)}</p>`:''}${btn(w('itOpen'),"opened.add('italytodo');tab(1)",'primary')}</div>`:''
+}
 function navTo(i){
  if($('dialog').open)$('dialog').close()
  if(page===2)positions[s.tab]=scrollY
@@ -95,18 +128,18 @@ function bookingCard({e,j}){
  const span=stay?`${w('checkin')} ${when(e.date,e.time)}${e.endDate?`<br>${w('checkout')} ${when(e.endDate,e.endTime)}`:''}${nights>0?' · '+nights+(lang==='zh-Hant'?' 晚':lang==='pl'?' noc.':nights===1?' night':' nights'):''}`:when(e.date,e.time)+(e.endTime?'–'+esc(e.endTime):'')||w('undated')
  return `<div class="card pad"><div class=row><h3>${esc(e.title)}</h3><span class=chips>${chips(e)}</span></div><p>${span}</p>${hasPrice(e)?`<p><b>${coin(e)}</b></p>`:''}${e.deposit?`<p>${w('deposit')} · ${esc(e.deposit)}</p>`:''}${e.ref?`<p>${esc(e.ref)}</p>`:''}${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(3,j)}</div>`
 }
-function dashboard(){
+function dashboard(get=visible){
  const tile=(label,list)=>`<div class="card pad tile"><small>${label}</small><b>${list.filter(x=>isDone(x.e)).length} / ${list.length}</b><span>${w('done')}</span></div>`
- return `<div class=tiles>${kinds().map((k,i)=>tile(k,sorted(3,i))).join('')}</div>`
+ return `<div class=tiles>${kinds().map((k,i)=>{const list=get(3,i);return list.length?tile(k,list):''}).join('')}</div>`
 }
+const checkRow=({e,j})=>`<li class="${isDone(e)?'ok':''}"><span class=tick>${isDone(e)?'✓':''}</span><button class=plain onclick="editTrip(3,${j})">${esc(e.title)}</button><span class=chips>${chips(e)}</span></li>`
 function checklist(){
- const all=sorted(3),part=done=>all.filter(x=>isDone(x.e)===done)
- const row=({e,j})=>`<li class="${isDone(e)?'ok':''}"><span class=tick>${isDone(e)?'✓':''}</span><button class=plain onclick="editTrip(3,${j})">${esc(e.title)}</button><span class=chips>${chips(e)}</span></li>`
+ const all=visible(3),part=done=>all.filter(x=>isDone(x.e)===done)
  return `<h2>${w('checklist')}</h2><div class="card pad"><div class=row><b>${part(true).length} / ${all.length} ${w('doneCount')}</b></div><div class=meter><i style="width:${all.length?part(true).length/all.length*100:0}%"></i></div>
-<h3>${w('todo')} · ${part(false).length}</h3><ul class=checks>${part(false).map(row).join('')}</ul><h3>${w('done')} · ${part(true).length}</h3><ul class=checks>${part(true).map(row).join('')}</ul></div>`
+<h3>${w('todo')} · ${part(false).length}</h3><ul class=checks>${part(false).map(checkRow).join('')}</ul><h3>${w('done')} · ${part(true).length}</h3><ul class=checks>${part(true).map(checkRow).join('')}</ul></div>`
 }
 function timeline(filter=()=>true,withPlans=true,range){
- const items=ledger(3).filter(filter),plans=withPlans?ledger(1):[]
+ const it=italyState(),shown=visible(3).map(x=>x.e),items=shown.filter(filter),plans=withPlans?ledger(1):[]
  const days={},put=(d,time,html)=>{if(validDate(d)&&(!range||d>=range[0]&&d<=range[1]))(days[d]??=[]).push([time||'99',html])}
  const li=(time,text,tail='')=>`<li><time>${time||''}</time><span>${text}</span>${tail}</li>`
  for(const e of items){
@@ -120,26 +153,28 @@ function timeline(filter=()=>true,withPlans=true,range){
   }else put(e.date,e.time,li(esc(e.time||'')+(e.endTime?'–'+esc(e.endTime):''),`<b>${title}</b>`,`<span class=chips>${chips(e)}</span>`))
  }
  for(const e of plans)put(e.date,e.time,li(esc(e.time||''),`<b>${esc(e.title)}</b>`))
- const stays=ledger(3).filter(e=>+e.kind===1&&validDate(e.date)&&validDate(e.endDate))
+ const stays=shown.filter(e=>+e.kind===1&&validDate(e.date)&&validDate(e.endDate))
  const dates=Object.keys(days).sort()
  if(!dates.length)return `<p>${w('empty')}</p>`
  const full=[];for(let d=dates[0];d<=dates.at(-1)&&full.length<=60;d=nextDay(d))full.push(d)
  const list=full.length>60?dates:full
- return `<ol class=days>${list.map((d,n)=>{const bed=stays.filter(e=>e.date<=d&&e.endDate>d);return `<li class="card pad"><h3>${day(d,1)}</h3><ul>${(days[d]||[]).sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).join('')}</ul>${bed.length?`<p class=bed>${icon('moon')} ${w('night')} · ${bed.map(e=>esc(e.title)).join(' / ')}</p>`:n<list.length-1?`<p class="bed warn">${icon('moon')} ${w('noStay')}</p>`:''}</li>`}).join('')}</ol>`
+ const planning=d=>!it.ready&&it.dates&&d>=it.dates[0]&&d<it.dates[1]
+ let carded=false
+ return `<ol class=days>${list.map((d,n)=>{if(planning(d)&&!days[d]){if(carded)return '';carded=true;return `<li>${italyCard()}</li>`}const bed=stays.filter(e=>e.date<=d&&e.endDate>d);return `<li class="card pad"><h3>${day(d,1)}</h3><ul>${(days[d]||[]).sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).join('')}</ul>${bed.length?`<p class=bed>${icon('moon')} ${w('night')} · ${bed.map(e=>esc(e.title)).join(' / ')}</p>`:planning(d)?`<p class=bed>${icon('moon')} ${w('itPlan')}</p>`:n<list.length-1?`<p class="bed warn">${icon('moon')} ${w('noStay')}</p>`:''}</li>`}).join('')}</ol>`
 }
-function budgetTracker(){
- const items=ledger(3),sum=list=>{
+function budgetTracker(all=true){
+ const items=all?ledger(3):visible(3).map(x=>x.e),sum=list=>{
   const cents=[0,0];for(const e of list)if(hasPrice(e))cents[+e.currency?1:0]+=Math.round(+e.amount*100)
   return [['€',cents[0]],['£',cents[1]]].filter(x=>x[1]).map(x=>x[0]+(x[1]/100).toFixed(2)).join(' + ')||'—'
  }
  const paid=items.filter(e=>e.payment==='2'),booked=items.filter(e=>isDone(e)&&e.payment!=='2'),open=items.filter(e=>!isDone(e)&&e.payment!=='2'),missing=paid.filter(e=>!hasPrice(e))
  const line=(label,v,list)=>`<div class=money><span><b>${label}</b>${list?.length?`<small>${list.map(e=>esc(e.title)).join(lang==='zh-Hant'?'、':', ')}</small>`:''}</span><b>${v}</b></div>`
- return `<h2>${w('budget')}</h2><div class="card pad">${line(w('bPaid'),sum(paid),paid.filter(hasPrice))}${missing.length?line(w('bMissing'),missing.length,missing):''}${line(w('bBooked'),sum(booked),booked.filter(hasPrice))}${line(w('bTodo'),sum(open),open.filter(hasPrice))}${line(w('bShared'),sum(ledger(4)))}${line(w('bItaly'),'€'+stats(r).total)}<p>${w('bNote')}</p></div>`
+ return `<h2>${w('budget')}</h2><div class="card pad">${line(w('bPaid'),sum(paid),paid.filter(hasPrice))}${missing.length?line(w('bMissing'),missing.length,missing):''}${line(w('bBooked'),sum(booked),booked.filter(hasPrice))}${line(w('bTodo'),sum(open),open.filter(hasPrice))}${line(w('bShared'),sum(ledger(4)))}${all||italyState().ready?line(w('bItaly'),'€'+stats(r).total):''}<p>${w('bNote')}</p></div>`
 }
 const flightsBlock=(filter=()=>true)=>{const f=sorted(3,0).filter(x=>filter(x.e));return f.length?`<h2>${w('flights')}</h2><div class=grid>${f.map(flightCard).join('')}</div>`:''}
 function overviewPage(){
  if(!ledger(3).length&&!ledger(1).length)return nothing()+`<br>${btn(w('italy')+' · '+w('plan'),'tab(1)','primary')}`
- return `${dashboard()}${flightsBlock()}<h2>${w('itinerary')}</h2>${timeline()}${checklist()}${budgetTracker()}<br>${btn(w('italy')+' · '+w('plan'),'tab(1)','primary')}`
+ return `${dashboard()}${flightsBlock()}<h2>${w('itinerary')}</h2>${timeline()}${italyDates()?'':italyCard()}${checklist()}${budgetTracker(false)}<br>${btn(w('italy')+' · '+w('plan'),'tab(1)','primary')}`
 }
 function londonPage(){
  const stays=sorted(3).filter(x=>+x.e.kind>0&&inLondon(x.e)),stay=stays.find(x=>+x.e.kind===1&&validDate(x.e.date)&&validDate(x.e.endDate))
@@ -152,7 +187,7 @@ ${stay?`<h2>${w('itinerary')}</h2>${timeline(inLondon,true,[stay.e.date,stay.e.e
 function bookingsPage(){
  const head=`<p>${shared?say('booking'):w('localNote')}</p><div class="row acts">${btn('+ '+w('add'),'editTrip(3)','primary')}${importBtn()}</div>`
  if(!ledger(3).length)return head+(shared?`<p>${w('empty')}</p>`:`<p>${w('empty')} ${w('signin')}</p>`)
- return head+dashboard()+flightsBlock()+[1,2,3].map(k=>{const x=sorted(3,k);return x.length?`<h2>${kinds()[k]}</h2><div class=grid>${x.map(bookingCard).join('')}</div>`:''}).join('')+checklist()
+ return head+dashboard()+italyCard()+flightsBlock()+[1,2,3].map(k=>{const x=visible(3,k);return x.length?`<h2>${kinds()[k]}</h2><div class=grid>${x.map(bookingCard).join('')}</div>`:''}).join('')+checklist()
 }
 function expensesPage(){
  return budgetTracker()+`<div class=row><h2>${w('payments')}</h2>${btn('+ '+w('addPay'),'editTrip(4)','primary')}</div><p>${w('split')}</p><div class=grid>${balances()}</div>
@@ -177,7 +212,7 @@ function editTrip(i,index=-1,draft){
  const body=field('title',w(i===1?'place':i===3?'title':'expense'),'text','required maxlength="140" pattern=".*\\S.*"')+
  (i===1?field('date',w('date'),'date')+field('time',w('time'),'time')
  :i===4?field('date',w('date'),'date')+field('amount',w('paidTotal'),'number','required min="0.01" step="0.01" max="9999999"')+choose('currency',w('currency'),['EUR','GBP'])+choose('payer',w('payer'),people)
- :choose('kind',w('kind'),kinds(),`onchange="editTrip(3,${index},Object.fromEntries(new FormData(this.form)))"`)+choose('status',w('status'),statuses())+choose('payment',w('pay'),payments())+
+ :choose('kind',w('kind'),kinds(),`onchange="editTrip(3,${index},Object.fromEntries(new FormData(this.form)))"`)+choose('status',w('status'),statuses())+choose('payment',w('pay'),payments())+(k?choose('area',w('area'),pick3([['Decide automatically','自動判斷','Automatycznie'],['Southern Italy','義大利南部','Południowe Włochy'],['Another part','其他行程','Inna część']])):'')+
   (k===0?field('from',w('from'))+field('to',w('to'))+when('depDate','depTime','arrDate','arrTime')+field('carrier',w('carrier'))+field('number',w('number'))+field('duration',w('duration'))+field('baggage',w('baggage'))
   :k===1?when('inDate','inTime','outDate','outTime')+field('deposit',w('deposit'))
   :when('date','time','endDate','endTime')+(k===2?field('from',w('from'))+field('to',w('to'))+field('carrier',w('company')):''))+money+field('ref',w('ref')))+

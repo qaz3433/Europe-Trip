@@ -177,7 +177,7 @@ function render(){
  let x=stats(r),italy=page===2,show=italy&&(mobile.matches?drawer:!collapsed)
  $('#tabs').hidden=!italy;pageHero()
  $('#status').innerHTML='<span>'+(window.queueCloud&&shared?say('footer'):icon('cloud-off')+' Local demo · Saved on this browser only')+'</span>'+(italy&&!show?btn(icon('panel-right-open')+' Trip summary · '+x.nights+'/7 nights · €'+x.total,'togglePanel()',mobile.matches?'mobile':''):'')
- $('article').innerHTML=italy?[explore,route,transport,budget][s.tab]():tripPage(page)
+ $('article').innerHTML=italy?italyPanel()+[explore,route,transport,budget][s.tab]():tripPage(page)
  side.innerHTML=show?summary():''
  if(italy&&s.tab===2)quoteResults()
  lucide.createIcons();localize();side.scrollTop=y;if(window.queueCloud){$('footer').hidden=!!shared;cloudBar()}
