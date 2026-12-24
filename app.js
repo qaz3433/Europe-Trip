@@ -55,71 +55,8 @@ function change(fn,research=false,msg=shared?say('saving'):'Saved locally'){
  if(shared&&msg===say('saving'))msg=say('edited');$('#toast').innerHTML=msg+' '+btn('Undo','undo()','plain');localize($('#toast'));$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,4500)
 }
 function undo(){const records=s.tripRecords;s=JSON.parse(prev);s.tripRecords=records;save();$('#toast').hidden=true;render()}
-function tab(i){positions[s.tab]=scrollY;s.tab=i;drawer=false;save();render();scrollTo(0,positions[i]??Math.min(scrollY,$('#tabs').offsetTop))}
+function tab(i){if(page!==2){page=2;scrollTo(0,0)}else positions[s.tab]=scrollY;s.tab=i;drawer=false;save();render();scrollTo(0,positions[i]??Math.min(scrollY,$('#tabs').offsetTop))}
 function modal(title,body){$('dialog').innerHTML='<div class=row><h3>'+esc(title)+'</h3>'+btn(icon('x'),"$('dialog').close()",'plain','Close')+'</div>'+body;$('dialog').showModal();lucide.createIcons();localize($('dialog'))}
-const sections=['Overview','London','Southern Italy','Bookings','Shared Expenses']
-const book=()=>s.tripRecords??={}
-function ledger(i){return book()[i]??=[]}
-function editTrip(i,index=-1){
- const item=ledger(i)[index]||{}
- const field=(name,label,type='text',extra='')=>`<label>${label}<input name="${name}" type="${type}" value="${esc(item[name]??'')}" ${extra}></label>`
- const pick=(name,label,values)=>`<label>${label}<select name="${name}">${options(values,item[name]??0)}</select></label>`
- const body=field('title',i===1?'Place or activity':i===3?'Booking name':'Expense','text','required maxlength="140" pattern=".*\\S.*"')+
- field('date','Date','date')+
- (i===1?field('time','Time','time'):i===3?pick('kind','Category',['Flight','Accommodation','Transport','Activities'])+pick('status','Status',['Planned','Confirmed'])+field('ref','Reference (optional)'):field('amount','Total paid','number','required min="0.01" step="0.01" max="9999999"')+pick('currency','Currency',['EUR','GBP'])+pick('payer','Paid by',people))+
- `<label>Notes<textarea name="notes">${esc(item.notes??'')}</textarea></label>`
- modal(sections[i],`<form class=tripForm onsubmit="saveTrip(event,${i},${index})">${body}<div class=row><button type=button onclick="navTo(${i})">Cancel</button><button class=primary>Save</button></div></form>`)
- $('dialog').scrollTop=0
-}
-function saveTrip(event,i,index){
- event.preventDefault()
- const list=ledger(i)
- const record=Object.fromEntries(new FormData(event.target))
- if(i===3&&index>=0&&list[index].status==='1'&&!confirm(tr('Change this confirmed booking?')))return
- if(index>=0){
- const old=list[index]
- if(old.time&&i===3)record.time=old.time
- if(old.importedNote&&old.notes===record.notes)record.importedNote=true
- }
- if(index<0)list.push(record)
- else list[index]=record
- save();navTo(i)
-}
-function removeTrip(i,index){
- if(!confirm(tr('Delete this entry from this browser?')))return
- ledger(i).splice(index,1);save();navTo(i)
-}
-function balances(){
- return ['EUR','GBP'].map((unit,c)=>{
- let paid=[0,0]
- for(const entry of ledger(4))if(+entry.currency===c)paid[+entry.payer]+=Math.round(+entry.amount*100)
- const fmt=n=>(c?'£':'€')+(n/100).toFixed(2)
- const total=paid[0]+paid[1],owed=paid[0]-Math.ceil(total/2)
- return `<div class=balance><div class=row><b>${unit}</b><b>${fmt(total)}</b></div><p>Jill · ${fmt(paid[0])}　Marta · ${fmt(paid[1])}</p>${owed? (owed>0?'Marta → Jill':'Jill → Marta')+' · '+fmt(Math.abs(owed)):'Settled'}</div>`
- }).join('')
-}
-function bookingList(london=false){
- const items=ledger(3).filter(e=>!london||/London|STN|LHR|LGW|LTN/i.test(e.title))
- if(!items.length)return ''
- return '<div class="balance"><b>Bookings</b>'+items.slice().sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).map(e=>`<hr><b data-own>${esc(e.title)}</b><p>${esc(e.date)} · ${+e.status?'Confirmed':'Planned'}</p><p class="itineraryNote" ${e.importedNote?'':'data-own'}>${esc(e.notes)}</p>`).join('')+btn('View bookings','navTo(3)')+'</div>'
-}
-function navTo(i){
- if(i===2){$('dialog').close();return tab(0)}
- if(i===0){
- const x=stats(r)
- return modal(sections[0],`<p>Jill & Marta · Southern Italy</p><b data-own>${esc(r.name==='Our route'?tr(r.name):r.name)}</b><p>${r.stops.map(t=>t.n).join(' → ')} · ${x.nights}/7 nights</p><p>Italy estimate for two · €${x.total}</p>${btn('Continue planning',"$('dialog').close();tab(1)",'primary')}<hr>${bookingList()}${[1,3,4].map(k=>btn(sections[k]+' · '+ledger(k).length,'navTo('+k+')','tripNav')).join('')}`)
- }
- const list=ledger(i)
- const rows=list.map((entry,j)=>({entry,j})).sort((a,b)=>((a.entry.date||'9999')+a.entry.time).localeCompare((b.entry.date||'9999')+b.entry.time))
- modal(sections[i],`<p>${i===1?'Add a London stop and an optional date and time.':i===3?(shared?say('booking'):'Local records only. No reservations are made or changed.'):'Actual payments only. Split equally in each currency. Jill covers any odd cent.'}</p>
- ${i===4?balances():i===1?bookingList(true):''}
- ${btn(['','Add activity','','Add booking','Add expense'][i],'editTrip('+i+')','primary')}
- ${rows.map(({entry:e,j})=>`<hr><b data-own>${esc(e.title)}</b><p>${esc(e.date)} ${esc(e.time||'')}</p>
- ${i===3?`<p>${['Flight','Accommodation','Transport','Activities'][e.kind]} · ${+e.status?'Confirmed':'Planned'}</p><span data-own>${esc(e.ref)}</span>`:i===4?`<b>${people[e.payer]} · ${+e.currency?'£':'€'}${Number(e.amount).toFixed(2)}</b>`:''}
- <p class="itineraryNote" ${e.importedNote?'':'data-own'}>${esc(e.notes)}</p><div class=row>${btn('Edit',`editTrip(${i},${j})`)}${btn('Delete',`removeTrip(${i},${j})`,'plain')}</div>`).join('')}
- `)
- $('dialog').scrollTop=0
-}
 function vote(n,i){
  if(shared&&shared.slot!==i)return alert(say('other'))
  const next=[...votes(n)]
@@ -235,13 +172,14 @@ function render(){
  r=s.routes[s.idx]
  let side=$('aside'),y=side.scrollTop
  document.querySelectorAll('details').forEach(d=>d.open?opened.add(d.id):opened.delete(d.id))
- $('#nav').innerHTML=['Overview','London','Southern Italy','Bookings','Shared Expenses'].map((x,i)=>btn(x,'navTo('+i+')',i===2?'on':'')).join('')
+ $('#nav').innerHTML=['Overview','London','Southern Italy','Bookings','Shared Expenses'].map((x,i)=>btn(x,'navTo('+i+')',i===page?'on':'')).join('')
  $('#tabs').innerHTML=tabs.map((x,i)=>btn(icon(['compass','route','train-front','wallet'][i])+x,'tab('+i+')',s.tab===i?'on':'')).join('')
- let x=stats(r),show=mobile.matches?drawer:!collapsed
- $('#status').innerHTML='<span>'+(window.queueCloud&&shared?say('footer'):icon('cloud-off')+' Local demo · Saved on this browser only')+'</span>'+(!show?btn(icon('panel-right-open')+' Trip summary · '+x.nights+'/7 nights · €'+x.total,'togglePanel()',mobile.matches?'mobile':''):'')
- $('article').innerHTML=[explore,route,transport,budget][s.tab]()
+ let x=stats(r),italy=page===2,show=italy&&(mobile.matches?drawer:!collapsed)
+ $('#tabs').hidden=!italy;pageHero()
+ $('#status').innerHTML='<span>'+(window.queueCloud&&shared?say('footer'):icon('cloud-off')+' Local demo · Saved on this browser only')+'</span>'+(italy&&!show?btn(icon('panel-right-open')+' Trip summary · '+x.nights+'/7 nights · €'+x.total,'togglePanel()',mobile.matches?'mobile':''):'')
+ $('article').innerHTML=italy?[explore,route,transport,budget][s.tab]():tripPage(page)
  side.innerHTML=show?summary():''
- if(s.tab===2)quoteResults()
+ if(italy&&s.tab===2)quoteResults()
  lucide.createIcons();localize();side.scrollTop=y;if(window.queueCloud){$('footer').hidden=!!shared;cloudBar()}
 }
 mobile.onchange=render
@@ -254,8 +192,8 @@ if(!s.agreementLinked){
  s.agreementLinked=true
  save()
 }
-if(location.hash==='#route'){s.tab=1;history.replaceState(null,'',location.pathname)}
-if(location.hash==='#transport'){s.tab=2;history.replaceState(null,'',location.pathname)}
+if(location.hash==='#route'){page=2;s.tab=1;history.replaceState(null,'',location.pathname)}
+if(location.hash==='#transport'){page=2;s.tab=2;history.replaceState(null,'',location.pathname)}
 render()
 
 const pages=['overview','london','italy','bookings','expenses']
