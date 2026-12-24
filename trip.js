@@ -9,6 +9,11 @@ const T={
  itinerary:['Master itinerary','完整行程','Plan całej podróży'],checklist:['Reservation checklist','預訂檢查清單','Lista rezerwacji'],budget:['Budget tracker','預算追蹤','Budżet'],
  done:['Done','已完成','Gotowe'],todo:['Still to do','待處理','Do zrobienia'],doneCount:['bookings done','項預訂已完成','rezerwacji gotowych'],todoCount:['still to do','項待處理','do zrobienia'],
  by:['by {t}','{t} 前','do {t}'],
+ sights:['Sights','景點','Zwiedzanie'],food:['Food','美食','Jedzenie'],other:['Other','其他','Inne'],type:['Type','類型','Rodzaj'],where:['Address or map link (optional)','地址或地圖連結（選填）','Adres lub link do mapy (opcjonalnie)'],
+ plansTitle:['Sights & food','景點與美食','Zwiedzanie i jedzenie'],noDay:['No date yet','還沒排日期','Bez daty'],scheduled:['scheduled','已排日期','z datą'],
+ londonRule:['Anything with a date also appears in Overview.','排好日期的項目會自動進入總覽。','Pozycje z datą pojawią się też w przeglądzie.'],
+ italyRule:['Give each item a date. They join Overview together with the rest of Southern Italy.','先排好日期，等義大利全部排好後，會一起進入總覽。','Dodaj daty. Pozycje trafią do przeglądu razem z całą częścią włoską.'],
+ italyDays:['Daily draft','每日行程草稿','Szkic dzień po dniu'],
  area:['Part of the trip','屬於哪一段','Część podróży'],
  itPlan:['Southern Italy · planning','義大利南部 · 規劃中','Południowe Włochy · planowanie'],itReady:['Southern Italy · all arranged and shown in Overview','義大利南部 · 已全部排好，並顯示在總覽','Południowe Włochy · wszystko ustalone i widoczne w przeglądzie'],
  itRule:['These items join Overview once every one is confirmed, booked or arranged and every night has a stay.','全部項目都「已確認、已訂或已安排」，而且每晚都有住宿後，才會進入總覽。','Te pozycje trafią do przeglądu, gdy wszystkie będą potwierdzone, zarezerwowane lub ustalone, a każda noc będzie miała nocleg.'],
@@ -17,8 +22,7 @@ const T={
  depart:['Departs','出發','Wylot'],arrive:['Arrives','抵達','Przylot'],checkin:['Check-in','入住','Zameldowanie'],checkout:['Check-out','退房','Wymeldowanie'],
  empty:['Nothing here yet.','這裡還沒有資料。','Jeszcze nic tu nie ma.'],
  signin:['Sign in first to open your shared plan.','請先登入，才能看到共同行程。','Zaloguj się, aby otworzyć wspólny plan.'],
- add:['Add booking','新增預訂紀錄','Dodaj rezerwację'],addDay:['Add activity','新增活動','Dodaj atrakcję'],addPay:['Add expense','新增支出','Dodaj wydatek'],
- plans:['London plans','倫敦活動','Plany w Londynie'],planHint:['Add a London stop and an optional date and time.','新增倫敦景點，可選填日期和時間。','Dodaj miejsce w Londynie. Data i godzina są opcjonalne.'],
+ add:['Add booking','新增預訂紀錄','Dodaj rezerwację'],addPay:['Add expense','新增支出','Dodaj wydatek'],
  localNote:['Local records only. No reservations are made or changed.','僅供本機記錄，不會向業者訂位或更改預訂。','Tylko lokalne wpisy. Nie tworzymy ani nie zmieniamy rezerwacji u usługodawcy.'],
  imp:['Import trip details','匯入行程資料','Importuj dane podróży'],impBad:['This file is not a trip import file. Nothing was changed.','這不是行程匯入檔，沒有更動任何資料。','To nie jest plik importu. Niczego nie zmieniono.'],
  impLocal:['You are not signed in, so this will be saved in this browser only. Continue?','你還沒登入，資料只會存在這個瀏覽器。要繼續嗎？','Nie jesteś zalogowana. Dane zapiszą się tylko w tej przeglądarce. Kontynuować?'],
@@ -83,13 +87,21 @@ function italyState(){
  if(dates&&(Date.parse(dates[1])-Date.parse(dates[0]))/864e5<=60)for(let d=dates[0];d<dates[1];d=nextDay(d))
   if(!items.some(({e})=>+e.kind===1&&isDone(e)&&e.date<=d&&e.endDate>d))open.push(d)
  const done=items.filter(x=>isDone(x.e)).length
- return {dates,items,done,open,exists:!!(items.length||dates),ready:items.length>0&&done===items.length&&!open.length}
+ return {dates,items,done,open,exists:!!(items.length||dates||ledger(1).some(planItaly)),ready:items.length>0&&done===items.length&&!open.length}
 }
 const visible=(i,kind)=>{const it=italyState();return sorted(i,kind).filter(x=>i!==3||it.ready||!isItaly(x.e,it.dates))}
+const planItaly=e=>e.area==='1'
+const planType=e=>['0','1'].includes(e.type)?+e.type:2
+const typeNames=()=>[w('sights'),w('food'),w('other')]
+const mapLink=v=>/^https?:\/\/\S+$/i.test(v)?`<a href="${esc(v)}" target=_blank rel="noopener noreferrer">${esc(v.replace(/^https?:\/\//i,'').slice(0,40))}</a>`:esc(v)
+function planBlock(area){
+ const list=sorted(1).filter(x=>planItaly(x.e)===(area==='1')),add=(t,label)=>btn('+ '+label,`editTrip(1,-1,{type:'${t}',area:'${area}'})`,'primary')
+ return `<p>${w(area==='1'?'italyRule':'londonRule')}</p><div class="row acts">${add(0,w('sights'))}${add(1,w('food'))}</div>`+typeNames().map((name,t)=>{const x=list.filter(p=>planType(p.e)===t);return x.length?`<h3 class=planHead>${name}</h3><div class=grid>${x.map(({e,j})=>`<div class="card pad"><div class=row><h3>${esc(e.title)}</h3>${chip(validDate(e.date)?'✓ '+day(e.date)+(e.time?' '+esc(e.time):''):w('noDay'),validDate(e.date)?'green':'wait')}</div>${e.where?`<p>${mapLink(e.where)}</p>`:''}${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(1,j)}</div>`).join('')}</div>`:''}).join('')
+}
 function italyPanel(){
- const it=italyState()
- if(!it.exists)return ''
- return `<div data-own class="trip italyPanel">${detail('italytodo',`${it.ready?'✓ '+w('itReady'):w('itPlan')} · ${it.done} / ${it.items.length}`,`<p>${w('itRule')}</p>${it.open.length?`<p>${w('itNights')} · ${it.open.length}</p>`:''}<ul class=checks>${it.items.map(checkRow).join('')}</ul><div class="row acts">${btn('+ '+w('add'),"editTrip(3,-1,{kind:'1',area:'1'})",'primary')}</div>`)}</div>`
+ const it=italyState(),plans=ledger(1).filter(planItaly)
+ const todo=it.items.length||it.dates?detail('italytodo',`${it.ready?'✓ '+w('itReady'):w('itPlan')} · ${it.done} / ${it.items.length}`,`<p>${w('itRule')}</p>${it.open.length?`<p>${w('itNights')} · ${it.open.length}</p>`:''}<ul class=checks>${it.items.map(checkRow).join('')}</ul><div class="row acts">${btn('+ '+w('add'),"editTrip(3,-1,{kind:'1',area:'1'})",'primary')}</div>`):''
+ return `<div data-own class="trip italyPanel">${todo}${detail('italyplans',`${w('plansTitle')} · ${plans.filter(e=>validDate(e.date)).length} / ${plans.length} ${w('scheduled')}`,planBlock('1'))}${it.dates?detail('italydays',w('italyDays'),timeline(e=>isItaly(e,it.dates),planItaly,null,true)):''}</div>`
 }
 function italyCard(){
  const it=italyState()
@@ -138,8 +150,8 @@ function checklist(){
  return `<h2>${w('checklist')}</h2><div class="card pad"><div class=row><b>${part(true).length} / ${all.length} ${w('doneCount')}</b></div><div class=meter><i style="width:${all.length?part(true).length/all.length*100:0}%"></i></div>
 <h3>${w('todo')} · ${part(false).length}</h3><ul class=checks>${part(false).map(checkRow).join('')}</ul><h3>${w('done')} · ${part(true).length}</h3><ul class=checks>${part(true).map(checkRow).join('')}</ul></div>`
 }
-function timeline(filter=()=>true,withPlans=true,range){
- const it=italyState(),shown=visible(3).map(x=>x.e),items=shown.filter(filter),plans=withPlans?ledger(1):[]
+function timeline(filter=()=>true,planFilter=()=>true,range=null,draft=false){
+ const it=italyState(),shown=(draft?sorted(3):visible(3)).map(x=>x.e),items=shown.filter(filter),plans=ledger(1).filter(e=>planFilter(e)&&(draft||it.ready||!planItaly(e)))
  const days={},put=(d,time,html)=>{if(validDate(d)&&(!range||d>=range[0]&&d<=range[1]))(days[d]??=[]).push([time||'99',html])}
  const li=(time,text,tail='')=>`<li><time>${time||''}</time><span>${text}</span>${tail}</li>`
  for(const e of items){
@@ -152,13 +164,13 @@ function timeline(filter=()=>true,withPlans=true,range){
    put(e.endDate,'00',li(e.endTime?w('by').replace('{t}',esc(e.endTime)):'',`${w('checkout')} · ${title}`))
   }else put(e.date,e.time,li(esc(e.time||'')+(e.endTime?'–'+esc(e.endTime):''),`<b>${title}</b>`,`<span class=chips>${chips(e)}</span>`))
  }
- for(const e of plans)put(e.date,e.time,li(esc(e.time||''),`<b>${esc(e.title)}</b>`))
+ for(const e of plans)put(e.date,e.time,li(esc(e.time||'')+(e.endTime?'–'+esc(e.endTime):''),`${typeNames()[planType(e)]} · <b>${esc(e.title)}</b>`))
  const stays=shown.filter(e=>+e.kind===1&&validDate(e.date)&&validDate(e.endDate))
  const dates=Object.keys(days).sort()
  if(!dates.length)return `<p>${w('empty')}</p>`
  const full=[];for(let d=dates[0];d<=dates.at(-1)&&full.length<=60;d=nextDay(d))full.push(d)
  const list=full.length>60?dates:full
- const planning=d=>!it.ready&&it.dates&&d>=it.dates[0]&&d<it.dates[1]
+ const planning=d=>!draft&&!it.ready&&it.dates&&d>=it.dates[0]&&d<it.dates[1]
  let carded=false
  return `<ol class=days>${list.map((d,n)=>{if(planning(d)&&!days[d]){if(carded)return '';carded=true;return `<li>${italyCard()}</li>`}const bed=stays.filter(e=>e.date<=d&&e.endDate>d);return `<li class="card pad"><h3>${day(d,1)}</h3><ul>${(days[d]||[]).sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).join('')}</ul>${bed.length?`<p class=bed>${icon('moon')} ${w('night')} · ${bed.map(e=>esc(e.title)).join(' / ')}</p>`:planning(d)?`<p class=bed>${icon('moon')} ${w('itPlan')}</p>`:n<list.length-1?`<p class="bed warn">${icon('moon')} ${w('noStay')}</p>`:''}</li>`}).join('')}</ol>`
 }
@@ -178,11 +190,9 @@ function overviewPage(){
 }
 function londonPage(){
  const stays=sorted(3).filter(x=>+x.e.kind>0&&inLondon(x.e)),stay=stays.find(x=>+x.e.kind===1&&validDate(x.e.date)&&validDate(x.e.endDate))
- const plans=sorted(1)
  return `${flightsBlock(inLondon)}${stays.length?`<h2>${w('stays')}</h2><div class=grid>${stays.map(bookingCard).join('')}</div>`:''}
-<div class=row><h2>${w('plans')}</h2>${btn('+ '+w('addDay'),'editTrip(1)','primary')}</div><p>${w('planHint')}</p>
-${plans.length?`<div class=grid>${plans.map(({e,j})=>`<div class="card pad"><h3>${esc(e.title)}</h3><p>${day(e.date)} ${esc(e.time||'')}</p>${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(1,j)}</div>`).join('')}</div>`:''}
-${stay?`<h2>${w('itinerary')}</h2>${timeline(inLondon,true,[stay.e.date,stay.e.endDate])}`:''}${!stays.length&&!plans.length?nothing():''}`
+<h2>${w('plansTitle')}</h2>${planBlock('0')}
+${stay?`<h2>${w('itinerary')}</h2>${timeline(inLondon,e=>!planItaly(e),[stay.e.date,stay.e.endDate])}`:''}${!stays.length&&!ledger(1).length?nothing():''}`
 }
 function bookingsPage(){
  const head=`<p>${shared?say('booking'):w('localNote')}</p><div class="row acts">${btn('+ '+w('add'),'editTrip(3)','primary')}${importBtn()}</div>`
@@ -205,12 +215,13 @@ function balances(){
 
 function editTrip(i,index=-1,draft){
  const item=draft||ledger(i)[index]||{},k=+(item.kind||0)
+ const typed=i===1&&index>=0&&item.type===undefined?'2':item.type
  const field=(name,label,type='text',extra='')=>`<label>${label}<input name="${name}" type="${type}" value="${esc(item[name]??'')}" ${extra}></label>`
- const choose=(name,label,values,extra='')=>`<label>${label}<select name="${name}" ${extra}>${options(values,item[name]||0)}</select></label>`
+ const choose=(name,label,values,extra='')=>`<label>${label}<select name="${name}" ${extra}>${options(values,(name==='type'?typed:item[name])||0)}</select></label>`
  const when=(a,b,c,d)=>field('date',w(a),'date')+field('time',w(b),'time')+field('endDate',w(c),'date')+field('endTime',w(d),'time')
  const money=field('amount',w('price'),'number','min="0" step="0.01" max="9999999"')+choose('currency',w('currency'),['EUR','GBP'])
  const body=field('title',w(i===1?'place':i===3?'title':'expense'),'text','required maxlength="140" pattern=".*\\S.*"')+
- (i===1?field('date',w('date'),'date')+field('time',w('time'),'time')
+ (i===1?choose('type',w('type'),typeNames())+choose('area',w('area'),[w('london'),w('italy')])+field('date',w('date'),'date')+field('time',w('time'),'time')+field('endTime',w('endTime'),'time')+field('where',w('where'))
  :i===4?field('date',w('date'),'date')+field('amount',w('paidTotal'),'number','required min="0.01" step="0.01" max="9999999"')+choose('currency',w('currency'),['EUR','GBP'])+choose('payer',w('payer'),people)
  :choose('kind',w('kind'),kinds(),`onchange="editTrip(3,${index},Object.fromEntries(new FormData(this.form)))"`)+choose('status',w('status'),statuses())+choose('payment',w('pay'),payments())+(k?choose('area',w('area'),pick3([['Decide automatically','自動判斷','Automatycznie'],['Southern Italy','義大利南部','Południowe Włochy'],['Another part','其他行程','Inna część']])):'')+
   (k===0?field('from',w('from'))+field('to',w('to'))+when('depDate','depTime','arrDate','arrTime')+field('carrier',w('carrier'))+field('number',w('number'))+field('duration',w('duration'))+field('baggage',w('baggage'))
@@ -218,7 +229,7 @@ function editTrip(i,index=-1,draft){
   :when('date','time','endDate','endTime')+(k===2?field('from',w('from'))+field('to',w('to'))+field('carrier',w('company')):''))+money+field('ref',w('ref')))+
  `<label>${w('notes')}<textarea name="notes">${esc(item.notes??'')}</textarea></label>`
  if($('dialog').open)$('dialog').close()
- modal(w(['','london','','bookings','expenses'][i]),`<form class=tripForm onsubmit="saveTrip(event,${i},${index})">${body}<div class=row><button type=button onclick="$('dialog').close()">${w('cancel')}</button><button class=primary>${w('save')}</button></div></form>`)
+ modal(w(['','plansTitle','','bookings','expenses'][i]),`<form class=tripForm onsubmit="saveTrip(event,${i},${index})">${body}<div class=row><button type=button onclick="$('dialog').close()">${w('cancel')}</button><button class=primary>${w('save')}</button></div></form>`)
  $('dialog').scrollTop=0
 }
 function saveTrip(event,i,index){
