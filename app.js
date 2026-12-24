@@ -9,7 +9,7 @@ const places={
  Amalfi:['Coast','Cathedral steps, paper mills and a lively waterfront.','Follow the valley inland for a quieter afternoon.'],
  Alberobello:['Village','Whitewashed trulli in the olive groves of Puglia.','Walk the lanes of Aia Piccola early in the morning.']
 }
-const people=['A','B'],names=Object.keys(places),tabs=['Explore Destinations','Build Our Route','Transportation','Budget & Accommodation'],modes=['Public transport','Rental car','Ferries + local transit'],backupKey='andiamo.pages.v1',key='andiamo.pages.v2'
+const people=['Jill','Marta'],names=Object.keys(places),tabs=['Explore Destinations','Build Our Route','Transportation','Budget & Accommodation'],modes=['Public transport','Rental car','Ferries + local transit'],backupKey='andiamo.pages.v1',key='andiamo.pages.v2'
 const fresh=name=>({name,stops:[],mode:null,food:0,extras:0}),stop=(n,k=0)=>({n,k,base:n,hotel:0,prices:[110,165,230]})
 let s=JSON.parse(localStorage.getItem(key)||'null')||{routes:[fresh('Our route')],idx:0,v:{},comments:{},draft:{},author:{},tab:0}
 if(localStorage.getItem(backupKey)){
@@ -95,7 +95,7 @@ function balances(){
  for(const entry of ledger(4))if(+entry.currency===c)paid[+entry.payer]+=Math.round(+entry.amount*100)
  const fmt=n=>(c?'£':'€')+(n/100).toFixed(2)
  const total=paid[0]+paid[1],owed=paid[0]-Math.ceil(total/2)
- return `<div class=balance><div class=row><b>${unit}</b><b>${fmt(total)}</b></div><p>A · ${fmt(paid[0])}　B · ${fmt(paid[1])}</p>${owed? (owed>0?'B → A':'A → B')+' · '+fmt(Math.abs(owed)):'Settled'}</div>`
+ return `<div class=balance><div class=row><b>${unit}</b><b>${fmt(total)}</b></div><p>Jill · ${fmt(paid[0])}　Marta · ${fmt(paid[1])}</p>${owed? (owed>0?'Marta → Jill':'Jill → Marta')+' · '+fmt(Math.abs(owed)):'Settled'}</div>`
  }).join('')
 }
 function bookingList(london=false){
@@ -107,11 +107,11 @@ function navTo(i){
  if(i===2){$('dialog').close();return tab(0)}
  if(i===0){
  const x=stats(r)
- return modal(sections[0],`<p>A & B · Southern Italy</p><b data-own>${esc(r.name==='Our route'?tr(r.name):r.name)}</b><p>${r.stops.map(t=>t.n).join(' → ')} · ${x.nights}/7 nights</p><p>Italy estimate for two · €${x.total}</p>${btn('Continue planning',"$('dialog').close();tab(1)",'primary')}<hr>${bookingList()}${[1,3,4].map(k=>btn(sections[k]+' · '+ledger(k).length,'navTo('+k+')','tripNav')).join('')}`)
+ return modal(sections[0],`<p>Jill & Marta · Southern Italy</p><b data-own>${esc(r.name==='Our route'?tr(r.name):r.name)}</b><p>${r.stops.map(t=>t.n).join(' → ')} · ${x.nights}/7 nights</p><p>Italy estimate for two · €${x.total}</p>${btn('Continue planning',"$('dialog').close();tab(1)",'primary')}<hr>${bookingList()}${[1,3,4].map(k=>btn(sections[k]+' · '+ledger(k).length,'navTo('+k+')','tripNav')).join('')}`)
  }
  const list=ledger(i)
  const rows=list.map((entry,j)=>({entry,j})).sort((a,b)=>((a.entry.date||'9999')+a.entry.time).localeCompare((b.entry.date||'9999')+b.entry.time))
- modal(sections[i],`<p>${i===1?'Add a London stop and an optional date and time.':i===3?(shared?say('booking'):'Local records only. No reservations are made or changed.'):'Actual payments only. Split equally in each currency. A covers any odd cent.'}</p>
+ modal(sections[i],`<p>${i===1?'Add a London stop and an optional date and time.':i===3?(shared?say('booking'):'Local records only. No reservations are made or changed.'):'Actual payments only. Split equally in each currency. Jill covers any odd cent.'}</p>
  ${i===4?balances():i===1?bookingList(true):''}
  ${btn(['','Add activity','','Add booking','Add expense'][i],'editTrip('+i+')','primary')}
  ${rows.map(({entry:e,j})=>`<hr><b data-own>${esc(e.title)}</b><p>${esc(e.date)} ${esc(e.time||'')}</p>
