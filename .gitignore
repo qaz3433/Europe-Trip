@@ -1,0 +1,5 @@
+private*
+vault/
+.env*
+*.zip
+*.json
