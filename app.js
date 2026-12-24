@@ -9,7 +9,7 @@ const places={
  Amalfi:['Coast','Cathedral steps, paper mills and a lively waterfront.','Follow the valley inland for a quieter afternoon.'],
  Alberobello:['Village','Whitewashed trulli in the olive groves of Puglia.','Walk the lanes of Aia Piccola early in the morning.']
 }
-const people=['Jill','Marta'],names=Object.keys(places),tabs=['Explore Destinations','Build Our Route','Transportation','Budget & Accommodation'],modes=['Public transport','Rental car','Ferries + local transit'],backupKey='andiamo.pages.v1',key='andiamo.pages.v2'
+const people=['Jill','Marta'],names=Object.keys(places),tabs=['Explore Destinations','Build Our Route','Transportation','Budget & Accommodation','Sights & Food','Cooking Class'],modes=['Public transport','Rental car','Ferries + local transit'],backupKey='andiamo.pages.v1',key='andiamo.pages.v2'
 const fresh=name=>({name,stops:[],mode:null,food:0,extras:0}),stop=(n,k=0)=>({n,k,base:n,hotel:0,prices:[110,165,230]})
 let s=JSON.parse(localStorage.getItem(key)||'null')||{routes:[fresh('Our route')],idx:0,v:{},comments:{},draft:{},author:{},tab:0}
 if(localStorage.getItem(backupKey)){
@@ -173,11 +173,11 @@ function render(){
  let side=$('aside'),y=side.scrollTop
  document.querySelectorAll('details').forEach(d=>d.open?opened.add(d.id):opened.delete(d.id))
  $('#nav').innerHTML=['Overview','London','Southern Italy','Bookings','Shared Expenses'].map((x,i)=>btn(x,'navTo('+i+')',i===page?'on':'')).join('')
- $('#tabs').innerHTML=tabs.map((x,i)=>btn(icon(['compass','route','train-front','wallet'][i])+x,'tab('+i+')',s.tab===i?'on':'')).join('')
+ $('#tabs').innerHTML=tabs.map((x,i)=>btn(icon(['compass','route','train-front','wallet','utensils','chef-hat'][i])+x,'tab('+i+')',s.tab===i?'on':'')).join('')
  let x=stats(r),italy=page===2,show=italy&&(mobile.matches?drawer:!collapsed)
  $('#tabs').hidden=!italy;pageHero()
  $('#status').innerHTML='<span>'+(window.queueCloud&&shared?say('footer'):icon('cloud-off')+' Local demo · Saved on this browser only')+'</span>'+(italy&&!show?btn(icon('panel-right-open')+' Trip summary · '+x.nights+'/7 nights · €'+x.total,'togglePanel()',mobile.matches?'mobile':''):'')
- $('article').innerHTML=italy?italyPanel()+[explore,route,transport,budget][s.tab]():tripPage(page)
+ $('article').innerHTML=italy?(s.tab<4?italyPanel():'')+[explore,route,transport,budget,italyPlansPage,cookPage][s.tab]()+(s.tab<4?'':'<br>'+italyPanel()):tripPage(page)
  side.innerHTML=show?summary():''
  if(italy&&s.tab===2)quoteResults()
  lucide.createIcons();localize();side.scrollTop=y;if(window.queueCloud){$('footer').hidden=!!shared;cloudBar()}

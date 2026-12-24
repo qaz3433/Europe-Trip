@@ -55,3 +55,4 @@ dialog{max-height:85dvh}dialog>.row:first-child{position:sticky;top:-20px;backgr
 @media(max-width:630px){.tiles{grid-template-columns:1fr 1fr}.days ul li{grid-template-columns:1fr;gap:4px}.clock{font-size:26px}}
 .italyPanel{background:#eff5f1;border-radius:14px;padding:4px 18px;margin-bottom:18px}.italyCard{border-left:4px solid #ce552b}.trip>.italyCard{margin-top:20px}.days>li>.italyCard{box-shadow:none}
 .planHead{margin:20px 0 10px!important}.italyPanel .days{margin-top:6px}.italyPanel details+details{border-top:1px solid #d8e4dc}.italyPanel details[open]{padding-bottom:14px}
+@media(min-width:921px) and (max-width:1200px){#tabs button{font-size:14px;gap:5px}}

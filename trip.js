@@ -10,7 +10,7 @@ const T={
  done:['Done','已完成','Gotowe'],todo:['Still to do','待處理','Do zrobienia'],doneCount:['bookings done','項預訂已完成','rezerwacji gotowych'],todoCount:['still to do','項待處理','do zrobienia'],
  by:['by {t}','{t} 前','do {t}'],
  sights:['Sights','景點','Zwiedzanie'],food:['Food','美食','Jedzenie'],other:['Other','其他','Inne'],type:['Type','類型','Rodzaj'],where:['Address or map link (optional)','地址或地圖連結（選填）','Adres lub link do mapy (opcjonalnie)'],
- plansTitle:['Sights & food','景點與美食','Zwiedzanie i jedzenie'],noDay:['No date yet','還沒排日期','Bez daty'],scheduled:['scheduled','已排日期','z datą'],
+ plansTitle:['Sights & food','景點與美食','Zwiedzanie i jedzenie'],noDay:['No date yet','還沒排日期','Bez daty'],
  londonRule:['Anything with a date also appears in Overview.','排好日期的項目會自動進入總覽。','Pozycje z datą pojawią się też w przeglądzie.'],
  italyRule:['Give each item a date. They join Overview together with the rest of Southern Italy.','先排好日期，等義大利全部排好後，會一起進入總覽。','Dodaj daty. Pozycje trafią do przeglądu razem z całą częścią włoską.'],
  italyDays:['Daily draft','每日行程草稿','Szkic dzień po dniu'],
@@ -96,10 +96,11 @@ function italyState(){
 }
 const visible=(i,kind)=>{const it=italyState();return sorted(i,kind).filter(x=>i!==3||it.ready||!isItaly(x.e,it.dates))}
 const isCook=e=>+e.kind===3&&(e.cook==='1'||/cook|culinary|廚藝|料理|烹飪|kulinar|gotowani/i.test(e.title))
-function cookBlock(it){
- const list=it.items.filter(x=>isCook(x.e))
- return detail('italycook',`${w('cook')} · ${list.filter(x=>isDone(x.e)).length} / ${list.length}`,`<p>${w('cookHint')}</p>${list.length?`<div class=grid>${list.map(bookingCard).join('')}</div>`:''}<div class="row acts">${btn('+ '+w('cook'),"editTrip(3,-1,{kind:'3',area:'1',cook:'1'})",'primary')}</div>`)
+function cookPage(){
+ const list=italyState().items.filter(x=>isCook(x.e))
+ return `<div data-own class=trip id=italycook><h2>${w('cook')}</h2><p>${w('cookHint')}</p><div class="row acts">${btn('+ '+w('cook'),"editTrip(3,-1,{kind:'3',area:'1',cook:'1'})",'primary')}</div>${list.length?`<br><div class=grid>${list.map(bookingCard).join('')}</div>`:''}</div>`
 }
+const italyPlansPage=()=>`<div data-own class=trip id=italyplans><h2>${w('plansTitle')}</h2>${planBlock('1')}</div>`
 function resetItaly(){
  const pending=italyState().items.filter(x=>!isDone(x.e)&&x.e.payment!=='2').map(x=>x.e),stays=pending.filter(e=>+e.kind===1)
  if(!confirm(w('resetAsk').replace('{n}',stays.length)))return
@@ -122,9 +123,10 @@ function planBlock(area){
  return `<p>${w(area==='1'?'italyRule':'londonRule')}</p><div class="row acts">${add(0,w('sights'))}${add(1,w('food'))}</div>`+typeNames().map((name,t)=>{const x=list.filter(p=>planType(p.e)===t);return x.length?`<h3 class=planHead>${name}</h3><div class=grid>${x.map(({e,j})=>`<div class="card pad"><div class=row><h3>${esc(e.title)}</h3>${chip(validDate(e.date)?'✓ '+day(e.date)+(e.time?' '+esc(e.time):''):w('noDay'),validDate(e.date)?'green':'wait')}</div>${e.where?`<p>${mapLink(e.where)}</p>`:''}${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(1,j)}</div>`).join('')}</div>`:''}).join('')
 }
 function italyPanel(){
- const it=italyState(),plans=ledger(1).filter(planItaly)
+ const it=italyState()
+ if(!it.items.length&&!it.dates)return ''
  const todo=it.items.length||it.dates?detail('italytodo',`${it.ready?'✓ '+w('itReady'):w('itPlan')} · ${it.done} / ${it.items.length}`,`<p>${w('itRule')}</p>${it.open.length?`<p>${w('itNights')} · ${it.open.length}</p>`:''}<ul class=checks>${it.items.map(checkRow).join('')}</ul><div class="row acts">${btn('+ '+w('add'),"editTrip(3,-1,{kind:'1',area:'1'})",'primary')}${it.ready||!(r.stops.length||it.items.some(x=>!isDone(x.e)&&+x.e.kind===1))?'':btn(w('reset'),'resetItaly()')}</div>`):''
- return `<div data-own class="trip italyPanel">${todo}${cookBlock(it)}${detail('italyplans',`${w('plansTitle')} · ${plans.filter(e=>validDate(e.date)).length} / ${plans.length} ${w('scheduled')}`,planBlock('1'))}${it.dates?detail('italydays',w('italyDays'),timeline(e=>isItaly(e,it.dates),planItaly,null,true)):''}</div>`
+ return `<div data-own class="trip italyPanel">${todo}${it.dates?detail('italydays',w('italyDays'),timeline(e=>isItaly(e,it.dates),planItaly,null,true)):''}</div>`
 }
 function italyCard(){
  const it=italyState()
