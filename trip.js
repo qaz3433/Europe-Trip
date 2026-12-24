@@ -15,7 +15,7 @@ const T={
  italyRule:['Give each item a date. They join Overview together with the rest of Southern Italy.','先排好日期，等義大利全部排好後，會一起進入總覽。','Dodaj daty. Pozycje trafią do przeglądu razem z całą częścią włoską.'],
  italyDays:['Daily draft','每日行程草稿','Szkic dzień po dniu'],
  details:['Details','詳細內容','Szczegóły'],link:['Website or address','網站或地址','Strona lub adres'],
- cook:['Cooking class','廚藝教室','Warsztaty kulinarne'],cookHint:['Compare options here. Mark the one you choose as booked, and delete the ones you do not want.','可以先放幾個選項比較。選定後改成「已訂」，不要的刪掉。','Porównajcie opcje. Wybraną oznaczcie jako zarezerwowaną, a resztę usuńcie.'],
+ cookAdd:['Add to our bookings','加入我們的預訂','Dodaj do rezerwacji'],cook:['Cooking class','廚藝教室','Warsztaty kulinarne'],cookHint:['Compare options here. Mark the one you choose as booked, and delete the ones you do not want.','可以先放幾個選項比較。選定後改成「已訂」，不要的刪掉。','Porównajcie opcje. Wybraną oznaczcie jako zarezerwowaną, a resztę usuńcie.'],
  undecided:['Place not decided','地點未定','Miejsce nieustalone'],
  reset:['Clear Italy and start planning','清空義大利，重新排','Wyczyść Włochy i zaplanuj od nowa'],
  resetAsk:['Clear the undecided part of Southern Italy? Removes from the shared plan: {n} pending stays and all stops in the selected route. Other pending items stay in the to-do list without a date. Flights, booked items, sights, food, votes and comments are kept. This cannot be undone.','要清空義大利還沒決定的部分嗎？會從行程中刪除：{n} 筆待預訂的住宿，以及目前路線裡的所有地點。其他待預訂項目會留在待辦清單，但先拿掉日期。機票、已訂項目、景點、美食、投票和留言都會保留。清空後無法復原。','Wyczyścić nieustaloną część Włoch? Usunięte zostaną: oczekujące noclegi ({n}) i wszystkie miejsca z wybranej trasy. Inne oczekujące pozycje zostaną na liście bez daty. Loty, rezerwacje, zwiedzanie, jedzenie, głosy i komentarze pozostaną. Tego nie można cofnąć.'],
@@ -101,9 +101,53 @@ function italyState(){
 }
 const visible=(i,kind)=>{const it=italyState();return sorted(i,kind).filter(x=>i!==3||it.ready||!isItaly(x.e,it.dates))}
 const isCook=e=>+e.kind===3&&(e.cook==='1'||/cook|culinary|廚藝|料理|烹飪|kulinar|gotowani/i.test(e.title))
+// Public course information only. The date and booking status stay in the shared plan.
+const courseInfo={
+ where:'https://www.materacookingclass.com/cookingclass',
+ title:'Matera Cooking Class',title_zh:'馬泰拉廚藝教室',title_pl:'Warsztaty kulinarne w Materze',
+ details:`4 hours, taught in English
+€125 per person, paid in cash on the day
+Farmhouse about 15 min by car from Matera. Without a car, they can pick you up in Matera
+
+Includes
+- Olive farm tour and how extra virgin olive oil is made
+- Fresh pasta: two typical shapes
+- One typical sauce
+- Two typical local dishes
+- Eating what you made, with other treats, dessert or fruit, coffee, digestivo, water and wine`,
+ details_zh:`4 小時，全程英文
+每人 €125，當天付現金
+地點在農莊，從馬泰拉開車約 15 分鐘；沒有車可以到馬泰拉接送
+
+課程包含
+- 參觀橄欖農場，了解特級初榨橄欖油的製作
+- 手工做兩種當地常見形狀的義大利麵
+- 學一種當地常見的醬汁
+- 學兩道當地菜
+- 享用自己做的料理，附其他小點、甜點或水果、咖啡、餐後酒、水和葡萄酒`,
+ details_pl:`4 godziny, po angielsku
+125 € od osoby, płatne gotówką na miejscu
+Gospodarstwo około 15 minut samochodem od Matery. Bez auta możliwy odbiór z Matery
+
+W programie
+- Zwiedzanie gaju oliwnego i produkcja oliwy extra virgin
+- Świeży makaron: dwa typowe kształty
+- Jeden typowy sos
+- Dwa typowe lokalne dania
+- Wspólny posiłek z dodatkami, deserem lub owocami, kawą, digestivo, wodą i winem`
+}
 function cookPage(){
- const list=italyState().items.filter(x=>isCook(x.e))
- return `<div data-own class=trip id=italycook><h2>${w('cook')}</h2><p>${w('cookHint')}</p><div class="row acts">${btn('+ '+w('cook'),"editTrip(3,-1,{kind:'3',area:'1',cook:'1'})",'primary')}</div>${list.length?`<br><div class=grid>${list.map(bookingCard).join('')}</div>`:''}</div>`
+ const list=italyState().items.filter(x=>isCook(x.e)),isCourse=e=>e.id==='activity-matera-cooking'||e.title===courseInfo.title
+ // Show the translated description on the booking, unless the booking has its own text or translations.
+ const described=e=>{
+  const own=e.details&&(e.details_zh||!e.details.includes('Olive farm tour')),view={...e}
+  for(const f of ['where','title_zh','title_pl',...(own?[]:['details','details_zh','details_pl'])])if(!e[f]||f==='details')view[f]=courseInfo[f]
+  if(!e.notes_zh)view.notes=(e.notes||'').replace('€250 for two. Availability confirmed, reservation pending.','').trim()
+  return view
+ }
+ const cards=list.map(x=>bookingCard(isCourse(x.e)?{...x,e:described(x.e)}:x))
+ if(!list.some(x=>isCourse(x.e)))cards.unshift(`<div class="card pad"><h3>${esc(tx(courseInfo,'title'))}</h3><p>${mapLink(courseInfo.where)}</p><p class=itineraryNote>${esc(tx(courseInfo,'details'))}</p><div class="row acts">${btn('+ '+w('cookAdd'),"editTrip(3,-1,{kind:'3',area:'1',cook:'1',title:courseInfo.title,amount:'250',currency:'0',status:'4',payment:'3'})",'primary')}</div></div>`)
+ return `<div data-own class=trip id=italycook><h2>${w('cook')}</h2><p>${w('cookHint')}</p><div class="row acts">${btn('+ '+w('cook'),"editTrip(3,-1,{kind:'3',area:'1',cook:'1'})",'primary')}</div><br><div class=grid>${cards.join('')}</div></div>`
 }
 const italyPlansPage=()=>`<div data-own class=trip id=italyplans><h2>${w('plansTitle')}</h2>${planBlock('1')}</div>`
 function resetItaly(){
