@@ -14,6 +14,7 @@ const T={
  londonRule:['Anything with a date also appears in Overview.','排好日期的項目會自動進入總覽。','Pozycje z datą pojawią się też w przeglądzie.'],
  italyRule:['Give each item a date. They join Overview together with the rest of Southern Italy.','先排好日期，等義大利全部排好後，會一起進入總覽。','Dodaj daty. Pozycje trafią do przeglądu razem z całą częścią włoską.'],
  italyDays:['Daily draft','每日行程草稿','Szkic dzień po dniu'],
+ details:['Details','詳細內容','Szczegóły'],link:['Website or address','網站或地址','Strona lub adres'],
  cook:['Cooking class','廚藝教室','Warsztaty kulinarne'],cookHint:['Compare options here. Mark the one you choose as booked, and delete the ones you do not want.','可以先放幾個選項比較。選定後改成「已訂」，不要的刪掉。','Porównajcie opcje. Wybraną oznaczcie jako zarezerwowaną, a resztę usuńcie.'],
  undecided:['Place not decided','地點未定','Miejsce nieustalone'],
  reset:['Clear Italy and start planning','清空義大利，重新排','Wyczyść Włochy i zaplanuj od nowa'],
@@ -160,7 +161,7 @@ function bookingCard({e,j}){
  const when=(d,t)=>[validDate(d)||d?day(d):'',esc(t||'')].filter(Boolean).join(' ')
  const nights=stay&&validDate(e.date)&&validDate(e.endDate)?Math.round((Date.parse(e.endDate)-Date.parse(e.date))/864e5):0
  const span=stay?`${w('checkin')} ${when(e.date,e.time)}${e.endDate?`<br>${w('checkout')} ${when(e.endDate,e.endTime)}`:''}${nights>0?' · '+nights+(lang==='zh-Hant'?' 晚':lang==='pl'?' noc.':nights===1?' night':' nights'):''}`:when(e.date,e.time)+(e.endTime?'–'+esc(e.endTime):'')||w('undated')
- return `<div class="card pad"><div class=row><h3>${esc(e.title)}</h3><span class=chips>${chips(e)}</span></div><p>${span}</p>${hasPrice(e)?`<p><b>${coin(e)}</b></p>`:''}${e.deposit?`<p>${w('deposit')} · ${esc(e.deposit)}</p>`:''}${e.ref?`<p>${esc(e.ref)}</p>`:''}${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(3,j)}</div>`
+ return `<div class="card pad"><div class=row><h3>${esc(e.title)}</h3><span class=chips>${chips(e)}</span></div><p>${span}</p>${hasPrice(e)?`<p><b>${coin(e)}</b></p>`:''}${e.deposit?`<p>${w('deposit')} · ${esc(e.deposit)}</p>`:''}${e.where?`<p>${mapLink(e.where)}</p>`:''}${e.details?`<p class=itineraryNote>${esc(e.details)}</p>`:''}${e.ref?`<p>${esc(e.ref)}</p>`:''}${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(3,j)}</div>`
 }
 function dashboard(get=visible){
  const tile=(label,list)=>`<div class="card pad tile"><small>${label}</small><b>${list.filter(x=>isDone(x.e)).length} / ${list.length}</b><span>${w('done')}</span></div>`
@@ -249,7 +250,7 @@ function editTrip(i,index=-1,draft){
  :choose('kind',w('kind'),kinds(),`onchange="editTrip(3,${index},Object.fromEntries(new FormData(this.form)))"`)+choose('status',w('status'),statuses())+choose('payment',w('pay'),payments())+(k?choose('area',w('area'),pick3([['Decide automatically','自動判斷','Automatycznie'],['Southern Italy','義大利南部','Południowe Włochy'],['Another part','其他行程','Inna część']])):'')+
   (k===0?field('from',w('from'))+field('to',w('to'))+when('depDate','depTime','arrDate','arrTime')+field('carrier',w('carrier'))+field('number',w('number'))+field('duration',w('duration'))+field('baggage',w('baggage'))
   :k===1?when('inDate','inTime','outDate','outTime')+field('deposit',w('deposit'))
-  :when('date','time','endDate','endTime')+(k===2?field('from',w('from'))+field('to',w('to'))+field('carrier',w('company')):''))+money+field('ref',w('ref')))+
+  :when('date','time','endDate','endTime')+(k===2?field('from',w('from'))+field('to',w('to'))+field('carrier',w('company')):''))+money+(k?field('where',w('link'))+`<label>${w('details')}<textarea name=details rows=5>${esc(item.details??'')}</textarea></label>`:'')+field('ref',w('ref')))+
  `<label>${w('notes')}<textarea name="notes">${esc(item.notes??'')}</textarea></label>`
  if($('dialog').open)$('dialog').close()
  modal(w(['','plansTitle','','bookings','expenses'][i]),`<form class=tripForm onsubmit="saveTrip(event,${i},${index})">${i===3&&item.cook==='1'?'<input type=hidden name=cook value=1>':''}${body}<div class=row><button type=button onclick="$('dialog').close()">${w('cancel')}</button><button class=primary>${w('save')}</button></div></form>`)
@@ -275,7 +276,7 @@ function removeTrip(i,index){
 }
 
 // Import: adds missing bookings, confirms matching ones and never replaces text the user entered.
-const importFields=['id','title','kind','status','payment','from','to','date','time','endDate','endTime','approx','carrier','number','duration','baggage','deposit','amount','currency','ref','notes']
+const importFields=['id','title','kind','status','payment','from','to','date','time','endDate','endTime','approx','carrier','number','duration','baggage','deposit','amount','currency','ref','notes','area','cook','where','details']
 const factFields=['status','date','time','endDate','endTime','approx']
 function mergeTrip(list,incoming){
  const next=list.map(e=>({...e})),used=new Set(),count=[0,0,0]
@@ -303,7 +304,7 @@ function readImport(text){
  for(const e of data.bookings){
   if(!e||typeof e.id!=='string'||!e.id||typeof e.title!=='string'||!e.title.trim())throw Error()
   if(!Object.entries(e).every(([k,v])=>importFields.includes(k)&&typeof v==='string'&&v.length<=2000))throw Error()
-  if(!/^[0-3]$/.test(e.kind)||!/^[0-4]$/.test(e.status)||(e.payment&&!/^[0-4]$/.test(e.payment))||[e.date,e.endDate].some(d=>d&&!validDate(d))||(e.amount&&!(+e.amount>=0)))throw Error()
+  if(!/^[0-3]$/.test(e.kind)||!/^[0-4]$/.test(e.status)||(e.payment&&!/^[0-4]$/.test(e.payment))||(e.area&&!/^[0-2]$/.test(e.area))||(e.cook&&e.cook!=='1')||[e.date,e.endDate].some(d=>d&&!validDate(d))||(e.amount&&!(+e.amount>=0)))throw Error()
  }
  if(new Set(data.bookings.map(e=>e.id)).size!==data.bookings.length)throw Error()
  const route=data.route||[]
