@@ -22,7 +22,7 @@ Delete this entry from this browser?|確定從此瀏覽器刪除這筆紀錄？|
 Settled|已結清|Rozliczono
 Add a London stop and an optional date and time.|新增倫敦景點，可選填日期和時間。|Dodaj miejsce w Londynie. Data i godzina są opcjonalne.
 Local records only. No reservations are made or changed.|僅供本機記錄，不會向業者訂位或更改預訂。|Tylko lokalne wpisy. Nie tworzymy ani nie zmieniamy rezerwacji u usługodawcy.
-Actual payments only. Split equally in each currency. A covers any odd cent.|只記實付金額，各幣別分開均分。無法平分的 1 分由 A 負擔。|Tylko faktyczne płatności. Podział po połowie dla każdej waluty. Nieparzysty cent lub pens pokrywa A.
+Actual payments only. Split equally in each currency. Jill covers any odd cent.|只記實付金額，各幣別分開均分。無法平分的 1 分由 Jill 負擔。|Tylko faktyczne płatności. Podział po połowie dla każdej waluty. Nieparzysty cent lub pens pokrywa Jill.
 Add activity|新增活動|Dodaj atrakcję
 Add booking|新增預訂紀錄|Dodaj rezerwację
 Add expense|新增支出|Dodaj wydatek
