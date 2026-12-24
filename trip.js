@@ -14,6 +14,10 @@ const T={
  londonRule:['Anything with a date also appears in Overview.','排好日期的項目會自動進入總覽。','Pozycje z datą pojawią się też w przeglądzie.'],
  italyRule:['Give each item a date. They join Overview together with the rest of Southern Italy.','先排好日期，等義大利全部排好後，會一起進入總覽。','Dodaj daty. Pozycje trafią do przeglądu razem z całą częścią włoską.'],
  italyDays:['Daily draft','每日行程草稿','Szkic dzień po dniu'],
+ cook:['Cooking class','廚藝教室','Warsztaty kulinarne'],cookHint:['Compare options here. Mark the one you choose as booked, and delete the ones you do not want.','可以先放幾個選項比較。選定後改成「已訂」，不要的刪掉。','Porównajcie opcje. Wybraną oznaczcie jako zarezerwowaną, a resztę usuńcie.'],
+ undecided:['Place not decided','地點未定','Miejsce nieustalone'],
+ reset:['Clear Italy and start planning','清空義大利，重新排','Wyczyść Włochy i zaplanuj od nowa'],
+ resetAsk:['Clear the undecided part of Southern Italy? Removes from the shared plan: {n} pending stays and all stops in the selected route. Other pending items stay in the to-do list without a date. Flights, booked items, sights, food, votes and comments are kept. This cannot be undone.','要清空義大利還沒決定的部分嗎？會從行程中刪除：{n} 筆待預訂的住宿，以及目前路線裡的所有地點。其他待預訂項目會留在待辦清單，但先拿掉日期。機票、已訂項目、景點、美食、投票和留言都會保留。清空後無法復原。','Wyczyścić nieustaloną część Włoch? Usunięte zostaną: oczekujące noclegi ({n}) i wszystkie miejsca z wybranej trasy. Inne oczekujące pozycje zostaną na liście bez daty. Loty, rezerwacje, zwiedzanie, jedzenie, głosy i komentarze pozostaną. Tego nie można cofnąć.'],
  area:['Part of the trip','屬於哪一段','Część podróży'],
  itPlan:['Southern Italy · planning','義大利南部 · 規劃中','Południowe Włochy · planowanie'],itReady:['Southern Italy · all arranged and shown in Overview','義大利南部 · 已全部排好，並顯示在總覽','Południowe Włochy · wszystko ustalone i widoczne w przeglądzie'],
  itRule:['These items join Overview once every one is confirmed, booked or arranged and every night has a stay.','全部項目都「已確認、已訂或已安排」，而且每晚都有住宿後，才會進入總覽。','Te pozycje trafią do przeglądu, gdy wszystkie będą potwierdzone, zarezerwowane lub ustalone, a każda noc będzie miała nocleg.'],
@@ -90,6 +94,24 @@ function italyState(){
  return {dates,items,done,open,exists:!!(items.length||dates||ledger(1).some(planItaly)),ready:items.length>0&&done===items.length&&!open.length}
 }
 const visible=(i,kind)=>{const it=italyState();return sorted(i,kind).filter(x=>i!==3||it.ready||!isItaly(x.e,it.dates))}
+const isCook=e=>+e.kind===3&&(e.cook==='1'||/cook|culinary|廚藝|料理|烹飪|kulinar|gotowani/i.test(e.title))
+function cookBlock(it){
+ const list=it.items.filter(x=>isCook(x.e))
+ return detail('italycook',`${w('cook')} · ${list.filter(x=>isDone(x.e)).length} / ${list.length}`,`<p>${w('cookHint')}</p>${list.length?`<div class=grid>${list.map(bookingCard).join('')}</div>`:''}<div class="row acts">${btn('+ '+w('cook'),"editTrip(3,-1,{kind:'3',area:'1',cook:'1'})",'primary')}</div>`)
+}
+function resetItaly(){
+ const pending=italyState().items.filter(x=>!isDone(x.e)&&x.e.payment!=='2').map(x=>x.e),stays=pending.filter(e=>+e.kind===1)
+ if(!confirm(w('resetAsk').replace('{n}',stays.length)))return
+ for(const e of pending)if(+e.kind!==1&&e.date){
+  // Keep the known slot as a note, so nothing about the offer is lost.
+  const slot=[e.date,[e.time,e.endTime].filter(Boolean).join('–')].filter(Boolean).join(' ')
+  e.notes=[e.notes,slot].filter(Boolean).join('\n');e.area='1'
+  for(const f of ['date','time','endDate','endTime'])e[f]=''
+ }
+ book()[3]=ledger(3).filter(e=>!stays.includes(e))
+ r.stops=[];delete r.travel
+ prev=null;$('#toast').hidden=true;save();render()
+}
 const planItaly=e=>e.area==='1'
 const planType=e=>['0','1'].includes(e.type)?+e.type:2
 const typeNames=()=>[w('sights'),w('food'),w('other')]
@@ -100,8 +122,8 @@ function planBlock(area){
 }
 function italyPanel(){
  const it=italyState(),plans=ledger(1).filter(planItaly)
- const todo=it.items.length||it.dates?detail('italytodo',`${it.ready?'✓ '+w('itReady'):w('itPlan')} · ${it.done} / ${it.items.length}`,`<p>${w('itRule')}</p>${it.open.length?`<p>${w('itNights')} · ${it.open.length}</p>`:''}<ul class=checks>${it.items.map(checkRow).join('')}</ul><div class="row acts">${btn('+ '+w('add'),"editTrip(3,-1,{kind:'1',area:'1'})",'primary')}</div>`):''
- return `<div data-own class="trip italyPanel">${todo}${detail('italyplans',`${w('plansTitle')} · ${plans.filter(e=>validDate(e.date)).length} / ${plans.length} ${w('scheduled')}`,planBlock('1'))}${it.dates?detail('italydays',w('italyDays'),timeline(e=>isItaly(e,it.dates),planItaly,null,true)):''}</div>`
+ const todo=it.items.length||it.dates?detail('italytodo',`${it.ready?'✓ '+w('itReady'):w('itPlan')} · ${it.done} / ${it.items.length}`,`<p>${w('itRule')}</p>${it.open.length?`<p>${w('itNights')} · ${it.open.length}</p>`:''}<ul class=checks>${it.items.map(checkRow).join('')}</ul><div class="row acts">${btn('+ '+w('add'),"editTrip(3,-1,{kind:'1',area:'1'})",'primary')}${it.ready||!(r.stops.length||it.items.some(x=>!isDone(x.e)&&+x.e.kind===1))?'':btn(w('reset'),'resetItaly()')}</div>`):''
+ return `<div data-own class="trip italyPanel">${todo}${cookBlock(it)}${detail('italyplans',`${w('plansTitle')} · ${plans.filter(e=>validDate(e.date)).length} / ${plans.length} ${w('scheduled')}`,planBlock('1'))}${it.dates?detail('italydays',w('italyDays'),timeline(e=>isItaly(e,it.dates),planItaly,null,true)):''}</div>`
 }
 function italyCard(){
  const it=italyState()
@@ -166,13 +188,14 @@ function timeline(filter=()=>true,planFilter=()=>true,range=null,draft=false){
  }
  for(const e of plans)put(e.date,e.time,li(esc(e.time||'')+(e.endTime?'–'+esc(e.endTime):''),`${typeNames()[planType(e)]} · <b>${esc(e.title)}</b>`))
  const stays=shown.filter(e=>+e.kind===1&&validDate(e.date)&&validDate(e.endDate))
+ if(draft&&it.dates&&(Date.parse(it.dates[1])-Date.parse(it.dates[0]))/864e5<=60)for(let d=it.dates[0];d<it.dates[1];d=nextDay(d))days[d]??=[]
  const dates=Object.keys(days).sort()
  if(!dates.length)return `<p>${w('empty')}</p>`
  const full=[];for(let d=dates[0];d<=dates.at(-1)&&full.length<=60;d=nextDay(d))full.push(d)
  const list=full.length>60?dates:full
  const planning=d=>!draft&&!it.ready&&it.dates&&d>=it.dates[0]&&d<it.dates[1]
  let carded=false
- return `<ol class=days>${list.map((d,n)=>{if(planning(d)&&!days[d]){if(carded)return '';carded=true;return `<li>${italyCard()}</li>`}const bed=stays.filter(e=>e.date<=d&&e.endDate>d);return `<li class="card pad"><h3>${day(d,1)}</h3><ul>${(days[d]||[]).sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).join('')}</ul>${bed.length?`<p class=bed>${icon('moon')} ${w('night')} · ${bed.map(e=>esc(e.title)).join(' / ')}</p>`:planning(d)?`<p class=bed>${icon('moon')} ${w('itPlan')}</p>`:n<list.length-1?`<p class="bed warn">${icon('moon')} ${w('noStay')}</p>`:''}</li>`}).join('')}</ol>`
+ return `<ol class=days>${list.map((d,n)=>{if(planning(d)&&!days[d]){if(carded)return '';carded=true;return `<li>${italyCard()}</li>`}const bed=stays.filter(e=>e.date<=d&&e.endDate>d);return `<li class="card pad"><h3>${day(d,1)}</h3><ul>${(days[d]||[]).sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).join('')}</ul>${bed.length?`<p class=bed>${icon('moon')} ${w('night')} · ${bed.map(e=>esc(e.title)).join(' / ')}</p>`:draft&&it.dates&&d>=it.dates[0]&&d<it.dates[1]?`<p class="bed warn">${icon('moon')} ${w('undecided')}</p>`:planning(d)?`<p class=bed>${icon('moon')} ${w('itPlan')}</p>`:n<list.length-1?`<p class="bed warn">${icon('moon')} ${w('noStay')}</p>`:''}</li>`}).join('')}</ol>`
 }
 function budgetTracker(all=true){
  const items=all?ledger(3):visible(3).map(x=>x.e),sum=list=>{
@@ -229,7 +252,7 @@ function editTrip(i,index=-1,draft){
   :when('date','time','endDate','endTime')+(k===2?field('from',w('from'))+field('to',w('to'))+field('carrier',w('company')):''))+money+field('ref',w('ref')))+
  `<label>${w('notes')}<textarea name="notes">${esc(item.notes??'')}</textarea></label>`
  if($('dialog').open)$('dialog').close()
- modal(w(['','plansTitle','','bookings','expenses'][i]),`<form class=tripForm onsubmit="saveTrip(event,${i},${index})">${body}<div class=row><button type=button onclick="$('dialog').close()">${w('cancel')}</button><button class=primary>${w('save')}</button></div></form>`)
+ modal(w(['','plansTitle','','bookings','expenses'][i]),`<form class=tripForm onsubmit="saveTrip(event,${i},${index})">${i===3&&item.cook==='1'?'<input type=hidden name=cook value=1>':''}${body}<div class=row><button type=button onclick="$('dialog').close()">${w('cancel')}</button><button class=primary>${w('save')}</button></div></form>`)
  $('dialog').scrollTop=0
 }
 function saveTrip(event,i,index){
