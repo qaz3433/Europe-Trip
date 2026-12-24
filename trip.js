@@ -30,8 +30,9 @@ const T={
  add:['Add booking','新增預訂紀錄','Dodaj rezerwację'],addPay:['Add expense','新增支出','Dodaj wydatek'],
  localNote:['Local records only. No reservations are made or changed.','僅供本機記錄，不會向業者訂位或更改預訂。','Tylko lokalne wpisy. Nie tworzymy ani nie zmieniamy rezerwacji u usługodawcy.'],
  imp:['Import trip details','匯入行程資料','Importuj dane podróży'],impBad:['This file is not a trip import file. Nothing was changed.','這不是行程匯入檔，沒有更動任何資料。','To nie jest plik importu. Niczego nie zmieniono.'],
- impLocal:['You are not signed in, so this will be saved in this browser only. Continue?','你還沒登入，資料只會存在這個瀏覽器。要繼續嗎？','Nie jesteś zalogowana. Dane zapiszą się tylko w tej przeglądarce. Kontynuować?'],
+ impLocal:['You are not signed in, so this will be saved in this browser only.','你還沒登入，資料只會存在這個瀏覽器。','Nie jesteś zalogowana. Dane zapiszą się tylko w tej przeglądarce.'],
  impAsk:['Import this trip? New / updated / unchanged: ','要匯入行程嗎？新增／更新／不變：','Zaimportować podróż? Nowe / zmienione / bez zmian: '],
+ impGo:['Import','匯入','Importuj'],
  impDone:['Trip details imported','行程資料已匯入','Zaimportowano dane podróży'],
  title:['Name','名稱','Nazwa'],kind:['Category','類別','Kategoria'],status:['Booking status','預訂狀態','Status rezerwacji'],pay:['Payment status','付款狀態','Status płatności'],
  from:['From','出發地','Skąd'],to:['To','目的地','Dokąd'],carrier:['Airline','航空公司','Linia lotnicza'],company:['Company','業者','Przewoźnik'],number:['Flight number','航班編號','Numer lotu'],
@@ -61,7 +62,11 @@ const coin=(e,n=e.amount)=>(+e.currency?'£':'€')+Number(n).toFixed(2)
 const hasPrice=e=>e.amount!==undefined&&e.amount!==''&&Number.isFinite(+e.amount)
 const book=()=>s.tripRecords??={}
 function ledger(i){return book()[i]??=[]}
-const noteOf=e=>esc(e.importedNote?tr(e.notes??''):e.notes??'')
+// Entries may carry translations, such as title_zh and title_pl. Without one, the original text shows.
+const textFields=['title','from','to','deposit','details','notes']
+const suffix=()=>lang==='pl'?'_pl':lang==='zh-Hant'?'_zh':''
+const tx=(e,f)=>(suffix()&&e[f+suffix()])||e[f]||''
+const noteOf=e=>esc(e.importedNote?tr(e.notes??''):tx(e,'notes'))
 const byDate=(a,b)=>((a.date||'9999')+(a.time||a.endTime||'')).localeCompare((b.date||'9999')+(b.time||b.endTime||''))
 const sorted=(i,kind)=>ledger(i).map((e,j)=>({e,j})).filter(x=>kind===undefined||+(x.e.kind||0)===kind).sort((a,b)=>byDate(a.e,b.e))
 const validDate=d=>/^\d{4}-\d\d-\d\d$/.test(d||'')&&!isNaN(Date.parse(d))
@@ -120,7 +125,7 @@ const typeNames=()=>[w('sights'),w('food'),w('other')]
 const mapLink=v=>/^https?:\/\/\S+$/i.test(v)?`<a href="${esc(v)}" target=_blank rel="noopener noreferrer">${esc(v.replace(/^https?:\/\//i,'').slice(0,40))}</a>`:esc(v)
 function planBlock(area){
  const list=sorted(1).filter(x=>planItaly(x.e)===(area==='1')),add=(t,label)=>btn('+ '+label,`editTrip(1,-1,{type:'${t}',area:'${area}'})`,'primary')
- return `<p>${w(area==='1'?'italyRule':'londonRule')}</p><div class="row acts">${add(0,w('sights'))}${add(1,w('food'))}</div>`+typeNames().map((name,t)=>{const x=list.filter(p=>planType(p.e)===t);return x.length?`<h3 class=planHead>${name}</h3><div class=grid>${x.map(({e,j})=>`<div class="card pad"><div class=row><h3>${esc(e.title)}</h3>${chip(validDate(e.date)?'✓ '+day(e.date)+(e.time?' '+esc(e.time):''):w('noDay'),validDate(e.date)?'green':'wait')}</div>${e.where?`<p>${mapLink(e.where)}</p>`:''}${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(1,j)}</div>`).join('')}</div>`:''}).join('')
+ return `<p>${w(area==='1'?'italyRule':'londonRule')}</p><div class="row acts">${add(0,w('sights'))}${add(1,w('food'))}</div>`+typeNames().map((name,t)=>{const x=list.filter(p=>planType(p.e)===t);return x.length?`<h3 class=planHead>${name}</h3><div class=grid>${x.map(({e,j})=>`<div class="card pad"><div class=row><h3>${esc(tx(e,'title'))}</h3>${chip(validDate(e.date)?'✓ '+day(e.date)+(e.time?' '+esc(e.time):''):w('noDay'),validDate(e.date)?'green':'wait')}</div>${e.where?`<p>${mapLink(e.where)}</p>`:''}${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(1,j)}</div>`).join('')}</div>`:''}).join('')
 }
 function italyPanel(){
  const it=italyState()
@@ -154,7 +159,7 @@ function flightCard({e,j}){
  const end=(code,time,label,approx)=>`<div><small>${label}</small><b class=clock>${time?(approx?'≈ ':'')+esc(time):'—'}</b><span>${esc(code||w('blank'))}</span></div>`
  const line=(label,v)=>`<div><dt>${label}</dt><dd>${v?esc(v):`<i>${w('blank')}</i>`}</dd></div>`
  return `<div class="card pad flight"><div class=row><b>${day(e.date,1)}</b><span class=chips>${chips(e)}</span></div>
-<div class=leg>${end(e.from||e.title,e.time,w('depart'))}<span class=arrow>→</span>${end(e.to,e.endTime,w('arrive'),e.approx)}</div>
+<div class=leg>${end(tx(e,'from')||tx(e,'title'),e.time,w('depart'))}<span class=arrow>→</span>${end(tx(e,'to'),e.endTime,w('arrive'),e.approx)}</div>
 <dl>${line(w('carrier'),e.carrier)}${line(w('number'),e.number)}${line(w('duration'),e.duration)}${line(w('baggage'),e.baggage)}${line(w('price'),hasPrice(e)?coin(e):'')}${e.ref?line(w('ref'),e.ref):''}</dl>
 ${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(3,j)}</div>`
 }
@@ -163,13 +168,13 @@ function bookingCard({e,j}){
  const when=(d,t)=>[validDate(d)||d?day(d):'',esc(t||'')].filter(Boolean).join(' ')
  const nights=stay&&validDate(e.date)&&validDate(e.endDate)?Math.round((Date.parse(e.endDate)-Date.parse(e.date))/864e5):0
  const span=stay?`${w('checkin')} ${when(e.date,e.time)}${e.endDate?`<br>${w('checkout')} ${when(e.endDate,e.endTime)}`:''}${nights>0?' · '+nights+(lang==='zh-Hant'?' 晚':lang==='pl'?' noc.':nights===1?' night':' nights'):''}`:when(e.date,e.time)+(e.endTime?'–'+esc(e.endTime):'')||w('undated')
- return `<div class="card pad"><div class=row><h3>${esc(e.title)}</h3><span class=chips>${chips(e)}</span></div><p>${span}</p>${hasPrice(e)?`<p><b>${coin(e)}</b></p>`:''}${e.deposit?`<p>${w('deposit')} · ${esc(e.deposit)}</p>`:''}${e.where?`<p>${mapLink(e.where)}</p>`:''}${e.details?`<p class=itineraryNote>${esc(e.details)}</p>`:''}${e.ref?`<p>${esc(e.ref)}</p>`:''}${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(3,j)}</div>`
+ return `<div class="card pad"><div class=row><h3>${esc(tx(e,'title'))}</h3><span class=chips>${chips(e)}</span></div><p>${span}</p>${hasPrice(e)?`<p><b>${coin(e)}</b></p>`:''}${e.deposit?`<p>${w('deposit')} · ${esc(tx(e,'deposit'))}</p>`:''}${e.where?`<p>${mapLink(e.where)}</p>`:''}${e.details?`<p class=itineraryNote>${esc(tx(e,'details'))}</p>`:''}${e.ref?`<p>${esc(e.ref)}</p>`:''}${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(3,j)}</div>`
 }
 function dashboard(get=visible){
  const tile=(label,list)=>`<div class="card pad tile"><small>${label}</small><b>${list.filter(x=>isDone(x.e)).length} / ${list.length}</b><span>${w('done')}</span></div>`
  return `<div class=tiles>${kinds().map((k,i)=>{const list=get(3,i);return list.length?tile(k,list):''}).join('')}</div>`
 }
-const checkRow=({e,j})=>`<li class="${isDone(e)?'ok':''}"><span class=tick>${isDone(e)?'✓':''}</span><button class=plain onclick="editTrip(3,${j})">${esc(e.title)}</button><span class=chips>${chips(e)}</span></li>`
+const checkRow=({e,j})=>`<li class="${isDone(e)?'ok':''}"><span class=tick>${isDone(e)?'✓':''}</span><button class=plain onclick="editTrip(3,${j})">${esc(tx(e,'title'))}</button><span class=chips>${chips(e)}</span></li>`
 function checklist(){
  const all=visible(3),part=done=>all.filter(x=>isDone(x.e)===done)
  return `<h2>${w('checklist')}</h2><div class="card pad"><div class=row><b>${part(true).length} / ${all.length} ${w('doneCount')}</b></div><div class=meter><i style="width:${all.length?part(true).length/all.length*100:0}%"></i></div>
@@ -180,16 +185,16 @@ function timeline(filter=()=>true,planFilter=()=>true,range=null,draft=false){
  const days={},put=(d,time,html)=>{if(validDate(d)&&(!range||d>=range[0]&&d<=range[1]))(days[d]??=[]).push([time||'99',html])}
  const li=(time,text,tail='')=>`<li><time>${time||''}</time><span>${text}</span>${tail}</li>`
  for(const e of items){
-  const k=+(e.kind||0),title=esc(e.title)
+  const k=+(e.kind||0),title=esc(tx(e,'title'))
   if(k===0){
-   const route=e.from||e.to?`${esc(e.from||'?')} → ${esc(e.to||'?')}`:title,times=[e.time&&esc(e.time),e.endTime&&w('arrive')+' '+(e.approx?'≈ ':'')+esc(e.endTime)].filter(Boolean).join(' · ')
+   const route=e.from||e.to?`${esc(tx(e,'from')||'?')} → ${esc(tx(e,'to')||'?')}`:title,times=[e.time&&esc(e.time),e.endTime&&w('arrive')+' '+(e.approx?'≈ ':'')+esc(e.endTime)].filter(Boolean).join(' · ')
    put(e.date,e.time||e.endTime,li(times,`${w('flights')} · <b>${route}</b> ${esc([e.carrier,e.number].filter(Boolean).join(' '))}`,`<span class=chips>${chips(e)}</span>`))
   }else if(k===1){
    put(e.date,e.time||'15:01',li(esc(e.time||''),`${w('checkin')} · <b>${title}</b>`,`<span class=chips>${chips(e)}</span>`))
    put(e.endDate,'00',li(e.endTime?w('by').replace('{t}',esc(e.endTime)):'',`${w('checkout')} · ${title}`))
   }else put(e.date,e.time,li(esc(e.time||'')+(e.endTime?'–'+esc(e.endTime):''),`<b>${title}</b>`,`<span class=chips>${chips(e)}</span>`))
  }
- for(const e of plans)put(e.date,e.time,li(esc(e.time||'')+(e.endTime?'–'+esc(e.endTime):''),`${typeNames()[planType(e)]} · <b>${esc(e.title)}</b>`))
+ for(const e of plans)put(e.date,e.time,li(esc(e.time||'')+(e.endTime?'–'+esc(e.endTime):''),`${typeNames()[planType(e)]} · <b>${esc(tx(e,'title'))}</b>`))
  const stays=shown.filter(e=>+e.kind===1&&validDate(e.date)&&validDate(e.endDate))
  if(draft&&it.dates&&(Date.parse(it.dates[1])-Date.parse(it.dates[0]))/864e5<=60)for(let d=it.dates[0];d<it.dates[1];d=nextDay(d))days[d]??=[]
  const dates=Object.keys(days).sort()
@@ -198,7 +203,7 @@ function timeline(filter=()=>true,planFilter=()=>true,range=null,draft=false){
  const list=full.length>60?dates:full
  const planning=d=>!draft&&!it.ready&&it.dates&&d>=it.dates[0]&&d<it.dates[1]
  let carded=false
- return `<ol class=days>${list.map((d,n)=>{if(planning(d)&&!days[d]){if(carded)return '';carded=true;return `<li>${italyCard()}</li>`}const bed=stays.filter(e=>e.date<=d&&e.endDate>d);return `<li class="card pad"><h3>${day(d,1)}</h3><ul>${(days[d]||[]).sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).join('')}</ul>${bed.length?`<p class=bed>${icon('moon')} ${w('night')} · ${bed.map(e=>esc(e.title)).join(' / ')}</p>`:draft&&it.dates&&d>=it.dates[0]&&d<it.dates[1]?`<p class="bed warn">${icon('moon')} ${w('undecided')}</p>`:planning(d)?`<p class=bed>${icon('moon')} ${w('itPlan')}</p>`:n<list.length-1?`<p class="bed warn">${icon('moon')} ${w('noStay')}</p>`:''}</li>`}).join('')}</ol>`
+ return `<ol class=days>${list.map((d,n)=>{if(planning(d)&&!days[d]){if(carded)return '';carded=true;return `<li>${italyCard()}</li>`}const bed=stays.filter(e=>e.date<=d&&e.endDate>d);return `<li class="card pad"><h3>${day(d,1)}</h3><ul>${(days[d]||[]).sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).join('')}</ul>${bed.length?`<p class=bed>${icon('moon')} ${w('night')} · ${bed.map(e=>esc(tx(e,'title'))).join(' / ')}</p>`:draft&&it.dates&&d>=it.dates[0]&&d<it.dates[1]?`<p class="bed warn">${icon('moon')} ${w('undecided')}</p>`:planning(d)?`<p class=bed>${icon('moon')} ${w('itPlan')}</p>`:n<list.length-1?`<p class="bed warn">${icon('moon')} ${w('noStay')}</p>`:''}</li>`}).join('')}</ol>`
 }
 function budgetTracker(all=true){
  const items=all?ledger(3):visible(3).map(x=>x.e),sum=list=>{
@@ -206,7 +211,7 @@ function budgetTracker(all=true){
   return [['€',cents[0]],['£',cents[1]]].filter(x=>x[1]).map(x=>x[0]+(x[1]/100).toFixed(2)).join(' + ')||'—'
  }
  const paid=items.filter(e=>e.payment==='2'),booked=items.filter(e=>isDone(e)&&e.payment!=='2'),open=items.filter(e=>!isDone(e)&&e.payment!=='2'),missing=paid.filter(e=>!hasPrice(e))
- const line=(label,v,list)=>`<div class=money><span><b>${label}</b>${list?.length?`<small>${list.map(e=>esc(e.title)).join(lang==='zh-Hant'?'、':', ')}</small>`:''}</span><b>${v}</b></div>`
+ const line=(label,v,list)=>`<div class=money><span><b>${label}</b>${list?.length?`<small>${list.map(e=>esc(tx(e,'title'))).join(lang==='zh-Hant'?'、':', ')}</small>`:''}</span><b>${v}</b></div>`
  return `<h2>${w('budget')}</h2><div class="card pad">${line(w('bPaid'),sum(paid),paid.filter(hasPrice))}${missing.length?line(w('bMissing'),missing.length,missing):''}${line(w('bBooked'),sum(booked),booked.filter(hasPrice))}${line(w('bTodo'),sum(open),open.filter(hasPrice))}${line(w('bShared'),sum(ledger(4)))}${all||italyState().ready?line(w('bItaly'),'€'+stats(r).total):''}<p>${w('bNote')}</p></div>`
 }
 const flightsBlock=(filter=()=>true)=>{const f=sorted(3,0).filter(x=>filter(x.e));return f.length?`<h2>${w('flights')}</h2><div class=grid>${f.map(flightCard).join('')}</div>`:''}
@@ -227,7 +232,7 @@ function bookingsPage(){
 }
 function expensesPage(){
  return budgetTracker()+`<div class=row><h2>${w('payments')}</h2>${btn('+ '+w('addPay'),'editTrip(4)','primary')}</div><p>${w('split')}</p><div class=grid>${balances()}</div>
-<div class=grid>${sorted(4).map(({e,j})=>`<div class="card pad"><div class=row><h3>${esc(e.title)}</h3><b>${people[+e.payer?1:0]} · ${coin(e)}</b></div><p>${e.date?day(e.date):''}</p>${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(4,j)}</div>`).join('')}</div>`
+<div class=grid>${sorted(4).map(({e,j})=>`<div class="card pad"><div class=row><h3>${esc(tx(e,'title'))}</h3><b>${people[+e.payer?1:0]} · ${coin(e)}</b></div><p>${e.date?day(e.date):''}</p>${e.notes?`<p class=itineraryNote>${noteOf(e)}</p>`:''}${editBtns(4,j)}</div>`).join('')}</div>`
 }
 function balances(){
  return ['EUR','GBP'].map((unit,c)=>{
@@ -240,7 +245,7 @@ function balances(){
 }
 
 function editTrip(i,index=-1,draft){
- const item=draft||ledger(i)[index]||{},k=+(item.kind||0)
+ const saved=ledger(i)[index],item=draft||(saved?{...saved,...Object.fromEntries(textFields.map(f=>[f,tx(saved,f)]))}:{}),k=+(item.kind||0)
  const typed=i===1&&index>=0&&item.type===undefined?'2':item.type
  const field=(name,label,type='text',extra='')=>`<label>${label}<input name="${name}" type="${type}" value="${esc(item[name]??'')}" ${extra}></label>`
  const choose=(name,label,values,extra='')=>`<label>${label}<select name="${name}" ${extra}>${options(values,(name==='type'?typed:item[name])||0)}</select></label>`
@@ -264,6 +269,8 @@ function saveTrip(event,i,index){
  const form=Object.fromEntries(new FormData(event.target))
  const moved=['status','date','time','endDate','endTime'].some(f=>f in form&&String(form[f]||'')!==String(old[f]||(f==='status'?'0':'')))
  if(i===3&&index>=0&&isDone(old)&&moved&&!confirm(w('sure')))return
+ // An entry with a translation is edited in the language on screen.
+ for(const f of textFields)if(suffix()&&old[f+suffix()]&&f in form){form[f+suffix()]=form[f];delete form[f]}
  // Keep fields that the form does not show.
  const record={...old,...form}
  if(old.approx&&form.endTime!==old.endTime)delete record.approx
@@ -278,9 +285,10 @@ function removeTrip(i,index){
 }
 
 // Import: adds missing bookings, confirms matching ones and never replaces text the user entered.
-const importFields=['id','title','kind','status','payment','from','to','date','time','endDate','endTime','approx','carrier','number','duration','baggage','deposit','amount','currency','ref','notes','area','cook','where','details']
+const importFields=['id','title','kind','status','payment','from','to','date','time','endDate','endTime','approx','carrier','number','duration','baggage','deposit','amount','currency','ref','notes','area','cook','where','details',...textFields.flatMap(f=>[f+'_zh',f+'_pl'])]
 const factFields=['status','date','time','endDate','endTime','approx']
-function mergeTrip(list,incoming){
+const plain=x=>String(x??'').replace(/\r\n/g,'\n').trim()
+function mergeTrip(list,incoming,updateOnly=[]){
  const next=list.map(e=>({...e})),used=new Set(),count=[0,0,0]
  for(const item of incoming){
   let at=next.findIndex((e,n)=>!used.has(n)&&e.id===item.id),same=at>=0
@@ -288,10 +296,18 @@ function mergeTrip(list,incoming){
    const near=next.map((e,n)=>n).filter(n=>{const e=next[n];return !used.has(n)&&!e.id&&item.date&&+(e.kind||0)===+item.kind&&e.date===item.date&&(+item.kind<2||e.title.trim().toLowerCase()===item.title.toLowerCase())})
    if(near.length===1)at=near[0]
   }
+  if(at<0&&updateOnly.includes(item.id))continue
   if(at<0){used.add(next.length);next.push({...item});count[0]++;continue}
   used.add(at)
   const e=next[at],before=JSON.stringify(e)
-  for(const f of Object.keys(item)){
+  for(const f of Object.keys(item).sort((a,b)=>/_(zh|pl)$/.test(a)-/_(zh|pl)$/.test(b))){
+   const base=f.match(/^(.*)_(zh|pl)$/)?.[1]
+   if(base){
+    // Translate only text that still matches, and carry over anything added after it.
+    const own=plain(e[base]),source=plain(item[base])
+    if(!e[f]&&source&&own.startsWith(source))e[f]=item[f]+own.slice(source.length)
+    continue
+   }
    const blank=e[f]===undefined||e[f]===''||(f==='payment'&&e[f]==='0')
    if(f==='currency'){if(!hasPrice(JSON.parse(before))&&hasPrice(item))e[f]=item[f];else e[f]??=item[f]}
    else if(blank||(!same&&factFields.includes(f)))e[f]=item[f]
@@ -311,7 +327,8 @@ function readImport(text){
  if(new Set(data.bookings.map(e=>e.id)).size!==data.bookings.length)throw Error()
  const route=data.route||[]
  if(!Array.isArray(route)||!route.every(x=>names.includes(x?.n)&&Number.isInteger(x.k)&&x.k>=0&&x.k<=30))throw Error()
- return {bookings:data.bookings,route,routeName:typeof data.routeName==='string'?data.routeName.slice(0,80):''}
+ const updateOnly=Array.isArray(data.updateOnly)?data.updateOnly:[]
+ return {bookings:data.bookings,updateOnly,route,routeName:typeof data.routeName==='string'?data.routeName.slice(0,80):''}
 }
 async function importTrip(input){
  const file=input.files[0]
@@ -319,9 +336,17 @@ async function importTrip(input){
  if(!file)return
  let data
  try{if(file.size>200000)throw Error();data=readImport(await file.text())}catch{return alert(w('impBad'))}
- if(!shared&&!confirm(w('impLocal')))return
- const {next,count}=mergeTrip(ledger(3),data.bookings)
- if(!confirm(w('impAsk')+count.join(' / ')))return
+ pendingImport=data
+ const {count}=mergeTrip(ledger(3),data.bookings,data.updateOnly)
+ modal(w('imp'),`<div data-own>${shared?'':`<p class=warn>${w('impLocal')}</p>`}<p>${w('impAsk')}<b>${count.join(' / ')}</b></p><div class="row acts">${btn(w('impGo'),'applyImport()','primary')}${btn(w('cancel'),"$('dialog').close()")}</div></div>`)
+}
+let pendingImport
+function applyImport(){
+ const data=pendingImport
+ $('dialog').close()
+ if(!data)return
+ pendingImport=null
+ const {next}=mergeTrip(ledger(3),data.bookings,data.updateOnly)
  book()[3]=next
  const sign=a=>JSON.stringify(a.stops.map(t=>[t.n,t.k])),wanted=JSON.stringify(data.route.map(x=>[x.n,x.k]))
  if(data.route.length&&!s.routes.some(a=>sign(a)===wanted)){
