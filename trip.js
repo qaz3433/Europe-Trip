@@ -15,6 +15,8 @@ const T={
  italyRule:['Give each item a date. They join Overview together with the rest of Southern Italy.','先排好日期，等義大利全部排好後，會一起進入總覽。','Dodaj daty. Pozycje trafią do przeglądu razem z całą częścią włoską.'],
  italyDays:['Daily draft','每日行程草稿','Szkic dzień po dniu'],
  details:['Details','詳細內容','Szczegóły'],link:['Website or address','網站或地址','Strona lub adres'],
+ optTitle:['Compare options','方案討論','Porównanie opcji'],optHint:['Vote for each option and leave a comment. Voting does not change the route or any booking.','每個方案都可以投票，也可以留言。投票不會改變路線或預訂。','Oceńcie każdą opcję i dodajcie komentarz. Głos nie zmienia trasy ani rezerwacji.'],optNone:['No options to discuss yet.','目前還沒有要討論的方案。','Nie ma jeszcze opcji do omówienia.'],
+ pros:['Pros','優點','Zalety'],cons:['Cons','缺點','Wady'],planCol:['Plan','行程','Plan'],stayCol:['Overnight','住宿','Nocleg'],compare:['Side by side','比較','Porównanie'],discuss:['Discussion','討論','Dyskusja'],say:['Write a comment…','寫下你的想法…','Napisz komentarz…'],send:['Send','送出','Wyślij'],bothLike:['You both like this one','兩人都喜歡','Obie to lubicie'],
  cookAdd:['Add to our bookings','加入我們的預訂','Dodaj do rezerwacji'],cook:['Cooking class','廚藝教室','Warsztaty kulinarne'],cookHint:['Compare options here. Mark the one you choose as booked, and delete the ones you do not want.','可以先放幾個選項比較。選定後改成「已訂」，不要的刪掉。','Porównajcie opcje. Wybraną oznaczcie jako zarezerwowaną, a resztę usuńcie.'],
  undecided:['Place not decided','地點未定','Miejsce nieustalone'],
  reset:['Clear Italy and start planning','清空義大利，重新排','Wyczyść Włochy i zaplanuj od nowa'],
@@ -379,9 +381,9 @@ async function importTrip(input){
  input.value=''
  if(!file)return
  let data
- try{if(file.size>200000)throw Error();data=readImport(await file.text())}catch{return alert(w('impBad'))}
+ try{if(file.size>200000)throw Error();const text=await file.text();data=JSON.parse(text)?.format==='andiamo-options-1'?readOptions(text):readImport(text)}catch{return alert(w('impBad'))}
  pendingImport=data
- const {count}=mergeTrip(ledger(3),data.bookings,data.updateOnly)
+ const {count}=data.options?mergeOptions(data.options):mergeTrip(ledger(3),data.bookings,data.updateOnly)
  modal(w('imp'),`<div data-own>${shared?'':`<p class=warn>${w('impLocal')}</p>`}<p>${w('impAsk')}<b>${count.join(' / ')}</b></p><div class="row acts">${btn(w('impGo'),'applyImport()','primary')}${btn(w('cancel'),"$('dialog').close()")}</div></div>`)
 }
 let pendingImport
@@ -390,6 +392,7 @@ function applyImport(){
  $('dialog').close()
  if(!data)return
  pendingImport=null
+ if(data.options){book()[5]=mergeOptions(data.options).next;save();if(page===2)tab(6);else{navTo(2);tab(6)}return}
  const {next}=mergeTrip(ledger(3),data.bookings,data.updateOnly)
  book()[3]=next
  const sign=a=>JSON.stringify(a.stops.map(t=>[t.n,t.k])),wanted=JSON.stringify(data.route.map(x=>[x.n,x.k]))
@@ -400,4 +403,61 @@ function applyImport(){
  }
  save();render()
  clearTimeout(timer);$('#toast').textContent=w('impDone');$('#toast').hidden=false;timer=setTimeout(()=>$('#toast').hidden=true,4500)
+}
+
+// Options to discuss. The proposals, votes and comments live in the shared plan, never in this repository.
+const optChoices=()=>pick3([['Not for me','不太想','Raczej nie'],['OK','可以','Może być'],['I like it','喜歡','Podoba mi się']])
+let optDraft=''
+function optionsPage(){
+ const all=ledger(5),options=all.filter(o=>o.kind==='option'),notes=all.filter(o=>o.kind==='note')
+ const lines=t=>`<ul>${t.split('\n').filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`
+ const votes=o=>people.map((name,i)=>{
+  const mine=!shared||shared.slot===i,at=o.votes?.[i]
+  return `<div class=optVote><b>${name}</b><span>${optChoices().map((label,k)=>`<button class="${at===k?'on':''}" ${mine?'':'disabled'} aria-pressed=${at===k} onclick="voteOption('${esc(o.id)}',${i},${k})">${label}</button>`).join('')}</span></div>`
+ }).join('')
+ const card=o=>`<section class="card pad option"><div class=row><h2>${esc(tx(o,'title'))}</h2>${o.votes?.[0]===2&&o.votes?.[1]===2?chip('✓ '+w('bothLike'),'green'):''}</div>
+<div class=optScroll><table><thead><tr><th>${w('date')}</th><th>${w('planCol')}</th><th>${w('stayCol')}</th></tr></thead><tbody>${(o.days||[]).map(d=>`<tr><td>${day(d.date)}</td><td>${esc(tx(d,'plan'))}</td><td>${esc(tx(d,'stay')||'—')}</td></tr>`).join('')}</tbody></table></div>
+<h3>${w('pros')}</h3>${lines(tx(o,'pros'))}<h3>${w('cons')}</h3>${lines(tx(o,'cons'))}${votes(o)}</section>`
+ const facts=options[0]?.facts||[]
+ const table=options.length>1&&facts.length?`<h2>${w('compare')}</h2><div class="card pad optScroll"><table><thead><tr><th></th>${options.map(o=>`<th>${esc(tx(o,'short')||tx(o,'title'))}</th>`).join('')}</tr></thead><tbody>${facts.map((f,n)=>`<tr><th>${esc(tx(f,'label'))}</th>${options.map(o=>`<td>${esc(o.facts?.[n]?tx(o.facts[n],'value'):'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''
+ const talk=ledger(6)
+ return `<div data-own class=trip id=italyoptions><h2>${w('optTitle')}</h2><p>${w('optHint')}</p>${options.length?'':`<div class="card pad"><p>${w('optNone')}${shared?'':' '+w('signin')}</p></div>`}
+${notes.map(n=>`<div class="card pad optNote"><p>${esc(tx(n,'text'))}</p></div>`).join('')}<div class=options>${options.map(card).join('')}</div>${table}
+${options.length||talk.length?`<h2>${w('discuss')}</h2><div class="card pad">${talk.map((c,n)=>`<div class=optComment><b>${people[+c.by?1:0]}</b><span>${esc(c.text)}</span>${!shared||shared.slot===+c.by?btn('×',`dropComment(${n})`,'plain'):''}</div>`).join('')}<form class="row optForm" onsubmit="sendComment(event)">${shared?'':`<select name=by aria-label="Traveller">${options2(people)}</select>`}<input name=text maxlength=1000 autocomplete=off placeholder="${w('say')}" value="${esc(optDraft)}" oninput="optDraft=this.value"><button class=primary>${w('send')}</button></form></div>`:''}</div>`
+}
+const options2=list=>options(list,0)
+function voteOption(id,i,k){
+ if(shared&&shared.slot!==i)return
+ const o=ledger(5).find(x=>x.id===id)
+ if(!o)return
+ const v=[o.votes?.[0]??null,o.votes?.[1]??null];v[i]=v[i]===k?null:k;o.votes=v
+ save();render()
+}
+function sendComment(event){
+ event.preventDefault()
+ const f=event.target,text=f.text.value.trim()
+ if(!text)return
+ ledger(6).push({by:shared?shared.slot:+f.by.value,text,at:new Date().toISOString()})
+ optDraft='';document.activeElement.blur();save();render()
+}
+function dropComment(n){if(confirm(w('delSure'))){ledger(6).splice(n,1);save();render()}}
+function readOptions(text){
+ const data=JSON.parse(text),str=v=>typeof v==='string'&&v.length<=3000,flat=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.values(o).every(str)
+ if(!Array.isArray(data.options)||!data.options.length||data.options.length>20)throw Error()
+ for(const {days=[],facts=[],...rest} of data.options){
+  if(!flat(rest)||!/^[\w-]{1,60}$/.test(rest.id)||!['option','note'].includes(rest.kind)||'votes' in rest)throw Error()
+  if(![days,facts].every(list=>Array.isArray(list)&&list.length<=60&&list.every(flat))||!days.every(d=>validDate(d.date)))throw Error()
+ }
+ return {options:data.options}
+}
+// Importing again refreshes the text and keeps votes and comments.
+function mergeOptions(incoming){
+ const next=[...ledger(5)],count=[0,0,0]
+ for(const o of incoming){
+  const at=next.findIndex(x=>x.id===o.id)
+  if(at<0){next.push(o);count[0]++;continue}
+  const fresh=next[at].votes?{...o,votes:next[at].votes}:{...o}
+  count[JSON.stringify(fresh)===JSON.stringify(next[at])?2:1]++;next[at]=fresh
+ }
+ return {next,count}
 }
