@@ -41,6 +41,7 @@ Explore Destinations|探索景點|Odkrywaj miejsca
 Build Our Route|規劃路線|Zaplanuj trasę
 Transportation|交通比較|Transport
 Budget & Accommodation|預算與住宿|Budżet i noclegi
+Compare Options|方案討論|Porównanie opcji
 Sights & Food|景點與美食|Zwiedzanie i jedzenie
 Cooking Class|廚藝教室|Warsztaty kulinarne
 Local demo · Saved on this browser only|本機示範版 · 僅儲存於此瀏覽器|Wersja demo · Zapis tylko w tej przeglądarce

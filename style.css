@@ -56,3 +56,9 @@ dialog{max-height:85dvh}dialog>.row:first-child{position:sticky;top:-20px;backgr
 .italyPanel{background:#eff5f1;border-radius:14px;padding:4px 18px;margin-bottom:18px}.italyCard{border-left:4px solid #ce552b}.trip>.italyCard{margin-top:20px}.days>li>.italyCard{box-shadow:none}
 .planHead{margin:20px 0 10px!important}.italyPanel .days{margin-top:6px}.italyPanel details+details{border-top:1px solid #d8e4dc}.italyPanel details[open]{padding-bottom:14px}
 @media(min-width:921px) and (max-width:1200px){#tabs button{font-size:14px;gap:5px}}
+
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:18px;align-items:start}.option h2{margin:0 0 10px;font-size:23px}.trip .option h3{font-size:17px;margin:18px 0 4px}.option ul{margin:0;padding-left:20px}.option li{margin:3px 0}
+.optScroll{overflow-x:auto}.trip table{width:100%;border-collapse:collapse;font-size:14px}.trip th,.trip td{text-align:left;vertical-align:top;padding:9px 8px;border-bottom:1px solid #eeeae2;overflow-wrap:anywhere}.option td:first-child,.option td:last-child{white-space:nowrap}
+.optNote{margin-bottom:18px;background:#eff5f1}.optNote p{white-space:pre-line;color:#193449;margin:0}
+.optVote{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #eeeae2}.optVote span{display:flex;gap:6px;flex-wrap:wrap}.optVote button{padding:8px 12px}.optVote .on{background:#216b5a;border-color:#216b5a;color:white}.optVote button:disabled:not(.on){opacity:.55}
+.optComment{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px solid #eeeae2}.optComment span{flex:1;overflow-wrap:anywhere;white-space:pre-line}.optForm{margin-top:14px}.optForm input{flex:1;min-width:0}
